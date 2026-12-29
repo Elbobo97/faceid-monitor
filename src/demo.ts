@@ -2,13 +2,14 @@
 // npm run demo, keyin http://localhost:8090/ (login: admin, parol: demo)
 // Boshqa rollar: rahbar / demo1234 (bitta bo'lim boshlig'i), kadrlar / demo1234, xodim / demo1234.
 
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { MockAdapter } from "./adapters/mock.ts";
 import { toStored } from "./admin/devices.ts";
 import { _setKey } from "./admin/secrets.ts";
+import { SettingsNotifier } from "./admin/settings.ts";
 import { Admin, hashPassword } from "./admin/store.ts";
 import { shiftDate } from "./journal.ts";
 import { Monitor } from "./monitor.ts";
-import { ConsoleNotifier } from "./notify.ts";
 import { MemoryRepo } from "./repo/memory.ts";
 import { localDate, localDayRange, weekday } from "./time.ts";
 import type { DeviceConfig, PersonInfo } from "./types.ts";
@@ -106,7 +107,16 @@ for (let back = 20; back >= 0; back--) {
 for (const a of [kin, kout, hov]) a.events = a.events.filter((e) => e.time <= now);
 yot.push({ time: new Date(now.getTime() - 3 * 3600_000), major: 5, minor: 0x4b, employeeNo: "1008", name: "Abdullayeva Shahnoza", readerNo: 2 });
 
-const repo = new MemoryRepo();
+// Demo xotirada ishlaydi. Faqat Sozlamalar (Telegram) qayta ishga tushganda ham saqlansin: data/demo-sozlamalar.json
+const SETTINGS_FILE = "./data/demo-sozlamalar.json";
+class DemoRepo extends MemoryRepo {
+  async putDoc(key: string, value: unknown) {
+    await super.putDoc(key, value);
+    if (key === "settings") { mkdirSync("./data", { recursive: true }); writeFileSync(SETTINGS_FILE, JSON.stringify(value), { mode: 0o600 }); }
+  }
+}
+const repo = new DemoRepo();
+if (existsSync(SETTINGS_FILE)) await repo.putDoc("settings", JSON.parse(readFileSync(SETTINGS_FILE, "utf8")));
 await repo.syncDevices(cfgs);
 const grace = 10;
 const workDays = new Set([1, 2, 3, 4, 5, 6]);
@@ -131,7 +141,8 @@ await admin.saveUsers([
   { login: "xodim", name: "Nazarov Otabek", role: "xodim", departmentIds: [], employeeNo: "1009", passHash: hashPassword("demo1234"), active: true },
 ]);
 
-const notifier = new ConsoleNotifier();
+// Paneldagi Sozlamalar (Telegram) demoda ham ishlaydi.
+const notifier = new SettingsNotifier(admin, { orgName: process.env.ORG_NAME ?? "Namuna tashkilot", telegramChatIds: [], dailyReportMin: null });
 const monitor = new Monitor(repo, adapters, notifier, {
   offlineAfterFails: 2, backfillDays: 22, workStartMin: 540, lateGraceMin: grace, dailyReportMin: null, syncPersonsHours: 6,
 });

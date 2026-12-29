@@ -114,3 +114,16 @@ test("Sozlamalar: tashkilot nomi, shifrlangan token, hisobot vaqti; .env qiymati
     assert.equal((await fetch(p.base + "/sozlamalar", { headers: K })).status, 403);
   } finally { p.srv.close(); }
 });
+
+test("Tugma bosilganda formadagi yashirin amal emas, tugmaning amali bajariladi", async () => {
+  const p = await panel();
+  try {
+    const f = new URLSearchParams([["amal", "saqla"], ["tashkilot", "X"], ["amal", "sinov"]]);
+    const r = await fetch(p.base + "/sozlamalar", { method: "POST", redirect: "manual", headers: p.A, body: f });
+    assert.match(new URL(r.headers.get("location")!, p.base).searchParams.get("xato") ?? "", /tokeni yoki chat ID kiritilmagan/, "sinov ishladi, saqlash emas");
+    await p.admin.saveUsers([...(await p.admin.users()), { login: "u1", name: "U", role: "kuzatuvchi", departmentIds: [], employeeNo: null, passHash: hashPassword("12345678"), active: true }]);
+    const f2 = new URLSearchParams([["login", "u1"], ["amal", "saqla"], ["ism", "U"], ["rol", "kuzatuvchi"], ["amal", "ochir"]]);
+    await fetch(p.base + "/foydalanuvchi", { method: "POST", redirect: "manual", headers: p.A, body: f2 });
+    assert.equal((await p.admin.users()).find((u) => u.login === "u1")?.active, false, "faolsizlantirish ishlaydi");
+  } finally { p.srv.close(); }
+});

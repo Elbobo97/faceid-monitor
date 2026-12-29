@@ -31,7 +31,8 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
   const a = c.admin;
   const log = (action: string, object: string, detail?: string) => a.log(c.user.login, action, object, detail, ip);
   const need = (ok: boolean) => { if (!ok) throw new Forbidden(); };
-  const amal = f.get("amal") ?? "";
+  // Formada yashirin "amal" va bosilgan tugmaning "amal" i bo'lishi mumkin: tugma keyin keladi, o'shanisi ustun.
+  const amal = f.getAll("amal").at(-1) ?? "";
 
   switch (path) {
     case "/bolim": {
@@ -322,9 +323,10 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
       if (amal === "sinov") {
         const eff = await effectiveSettings(a, c.env);
         if (!eff.telegramToken || !eff.telegramChatIds.length) return back("/sozlamalar", false, "Telegram tokeni yoki chat ID kiritilmagan");
-        await new TelegramNotifier(eff.telegramToken, eff.telegramChatIds, eff.orgName).send(`Sinov xabari: Face ID nazorati panelidan (${c.user.login}).`);
-        await log("Telegram sinov xabari yuborildi", eff.telegramChatIds.join(", "));
-        return back("/sozlamalar", true, "Sinov xabari yuborildi. Telegram'da kelganini tekshiring (kelmasa, konsol logida sabab yozilgan).");
+        const errors = await new TelegramNotifier(eff.telegramToken, eff.telegramChatIds, eff.orgName).trySend(`Sinov xabari: Face ID nazorati panelidan (${c.user.login}).`);
+        await log("Telegram sinov xabari", eff.telegramChatIds.join(", "), errors.length ? `xato: ${errors.join("; ")}` : "yetkazildi");
+        return errors.length ? back("/sozlamalar", false, `Yuborilmadi. ${errors.join(". ")}`)
+          : back("/sozlamalar", true, "Sinov xabari yuborildi. Telegram'da kelganini tekshiring.");
       }
       const time = (f.get("hisobot") ?? "").trim();
       const mode = f.get("hisobot_rejim") ?? "env";
