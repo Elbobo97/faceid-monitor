@@ -2,6 +2,7 @@
 // qurilmalar, hodisalar, CSV eksport va JSON API. Kirish: login sahifasi (cookie) yoki HTTP Basic.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { effectiveSettings, type EnvSettings } from "../admin/settings.ts";
 import { Admin } from "../admin/store.ts";
 import { buildAttendance, type AttendanceReport } from "../attendance.ts";
 import { buildJournal, dateRange } from "../journal.ts";
@@ -9,9 +10,9 @@ import type { Repo } from "../repo/types.ts";
 import { localDate, localDayRange } from "../time.ts";
 import { Forbidden, handlePost } from "./actions.ts";
 import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, type SessionUser } from "./auth.ts";
-import { loginPage, page } from "./html.ts";
+import { loginPage, nav, page } from "./html.ts";
 import {
-  auditPage, dashboardPage, devicesPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
+  auditPage, dashboardPage, deviceEditPage, devicesPage, permsPage, settingsPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
   parseDate, parsePeriod, peoplePage, personEditPage, reportsPage, shiftsPage, tabelCsv, tabelPage, usersPage,
   type Ctx, type WebOptions,
 } from "./pages.ts";
@@ -50,6 +51,10 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     workStartMin: o.workStartMin, workEndMin: o.workEndMin ?? 18 * 60, workDays, graceMin: o.lateGraceMin,
   });
   const auth = new Auth(admin, { user: o.user, password: o.password });
+  const env: EnvSettings = {
+    orgName: o.orgName ?? "", telegramToken: o.env?.telegramToken, telegramChatIds: o.env?.telegramChatIds ?? [],
+    dailyReportMin: o.env?.dailyReportMin ?? null,
+  };
   const guard = new LoginGuard();
 
   /** Eski JSON (/api/davomat) shakli o'zgarmaydi: boshqa tizimlar unga tayanishi mumkin. */
@@ -73,17 +78,19 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     };
 
     if (path === "/health") { res.end("ok"); return; }
+    const org = (await effectiveSettings(admin, env)).orgName;
+    const oo: WebOptions = { ...o, orgName: org };
 
     if (path === "/kirish" && req.method === "POST") {
       const f = await readBody(req);
       const t = now().getTime();
-      if (guard.blocked(ip, t)) return html(loginPage(o.orgName, "Ko'p xato urinish. 15 daqiqadan keyin qayta urinib ko'ring.", safeNext(f.get("next"))), 429);
+      if (guard.blocked(ip, t)) return html(loginPage(org, "Ko'p xato urinish. 15 daqiqadan keyin qayta urinib ko'ring.", safeNext(f.get("next"))), 429);
       const login = (f.get("login") ?? "").trim();
       const u = await auth.check(login, f.get("parol") ?? "");
       if (!u) {
         guard.fail(ip, t);
         await admin.log(login || "?", "Kirish rad etildi", "panel", null, ip);
-        return html(loginPage(o.orgName, "Login yoki parol noto'g'ri", safeNext(f.get("next"))), 401);
+        return html(loginPage(org, "Login yoki parol noto'g'ri", safeNext(f.get("next"))), 401);
       }
       guard.ok(ip);
       await admin.log(u.login, "Tizimga kirdi", "panel", null, ip);
@@ -99,10 +106,10 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         res.end("Login talab qilinadi"); return;
       }
       const noLogin = !o.password && !(await admin.users()).some((u) => u.active);
-      return html(loginPage(o.orgName, noLogin ? "WEB_PASSWORD o'rnatilmagan, panel yopiq. .env faylida parol qo'ying." : null, safeNext(path + url.search)), 401);
+      return html(loginPage(org, noLogin ? "WEB_PASSWORD o'rnatilmagan, panel yopiq. .env faylida parol qo'ying." : null, safeNext(path + url.search)), 401);
     }
     const user: SessionUser = who.user;
-    const c: Ctx = { repo, admin, o, user, q: url.searchParams, now: now() };
+    const c: Ctx = { repo, admin, o: oo, user, q: url.searchParams, now: now(), env };
 
     if (req.method === "POST") {
       if (who.via === "cookie" && !sameOrigin(req)) { res.writeHead(403); res.end("Taqiqlangan"); return; }
@@ -118,54 +125,65 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       }
     }
 
-    const deny = () => html(page("Ruxsat yo'q", "", `<p>Bu sahifani ko'rish uchun ruxsatingiz yo'q.</p>`, { org: o.orgName, user }), 403);
+    const deny = () => html(page("Ruxsat yo'q", "", `<p>Bu sahifani ko'rish uchun ruxsatingiz yo'q.</p>`, { org, user }), 403);
     const exportLog = (what: string) => admin.log(user.login, "Eksport", what, url.search.slice(1) || null, ip);
 
+    const exp = can.export(user);
     switch (path) {
-      case "/":
-        if (!can.seeJournal(user)) return redirect("/men");
-        return html(await dashboardPage(c));
+      case "/": {
+        if (can.seeJournal(user)) return html(await dashboardPage(c));
+        // Bosh sahifa yopiq bo'lsa, rolga ochiq birinchi oynaga.
+        const first = nav(user)[0]?.[0];
+        return first && first !== "/" ? redirect(first) : user.employeeNo ? redirect("/men") : deny();
+      }
       case "/davomat": return can.seeJournal(user) ? html(await journalPage(c)) : deny();
       case "/davomat.csv": {
-        if (!can.seeJournal(user)) return deny();
+        if (!can.seeJournal(user) || !exp) return deny();
         const d = parseDate(c);
         await exportLog(`davomat ${d}`);
         return csv(`davomat-${d}.csv`, await journalCsvFor(c, [d]));
       }
       case "/davomat-davr.csv": {
-        if (!can.seeJournal(user)) return deny();
+        if (!(can.seeJournal(user) || can.reports(user)) || !exp) return deny();
         const [from, to] = parsePeriod(c);
         await exportLog(`davomat ${from} — ${to}`);
         return csv(`davomat-${from}_${to}.csv`, await journalCsvFor(c, dateRange(from, to)));
       }
-      case "/hisobotlar": return can.seeJournal(user) ? html(await reportsPage(c)) : deny();
+      case "/hisobotlar": return can.reports(user) ? html(await reportsPage(c)) : deny();
       case "/intizom.csv": {
-        if (!can.seeJournal(user)) return deny();
+        if (!can.reports(user) || !exp) return deny();
         await exportLog("intizom hisoboti");
         const [from, to] = parsePeriod(c);
         return csv(`intizom-${from}_${to}.csv`, await disciplineCsv(c));
       }
-      case "/tabel": return can.seeJournal(user) ? html(await tabelPage(c)) : deny();
+      case "/tabel": return can.reports(user) ? html(await tabelPage(c)) : deny();
       case "/tabel.csv": {
-        if (!can.seeJournal(user)) return deny();
+        if (!can.reports(user) || !exp) return deny();
         await exportLog("tabel");
         return csv(`tabel-${c.q.get("oy") ?? localDate(c.now).slice(0, 7)}.csv`, await tabelCsv(c));
       }
       case "/men": return html(await myPage(c));
-      case "/xodimlar": return can.seeJournal(user) ? html(await peoplePage(c)) : deny();
+      case "/xodimlar": return can.seePeople(user) ? html(await peoplePage(c)) : deny();
       case "/xodim": {
         if (!can.editPeople(user)) return deny();
         const p = await personEditPage(c);
         return p ? html(p) : redirect("/xodimlar?xato=Xodim+topilmadi");
       }
-      case "/smenalar": return can.editPeople(user) ? html(await shiftsPage(c)) : deny();
-      case "/tatillar": return can.editPeople(user) ? html(await leavesPage(c)) : deny();
+      case "/smenalar": return can.shifts(user) ? html(await shiftsPage(c)) : deny();
+      case "/tatillar": return can.leaves(user) ? html(await leavesPage(c)) : deny();
       case "/qurilmalar": return can.devices(user) ? html(await devicesPage(c)) : deny();
+      case "/qurilma": {
+        if (!can.editDevices(user)) return deny();
+        const p = await deviceEditPage(c);
+        return p ? html(p) : redirect("/qurilmalar?xato=Qurilma+topilmadi");
+      }
       case "/hodisalar": return can.devices(user) ? html(await eventsPage(c)) : deny();
+      case "/sozlamalar": return can.settings(user) ? html(await settingsPage(c)) : deny();
       case "/foydalanuvchilar": return can.users(user) ? html(await usersPage(c)) : deny();
+      case "/ruxsatlar": return can.users(user) ? html(await permsPage(c)) : deny();
       case "/audit": return can.audit(user) ? html(await auditPage(c)) : deny();
       case "/api/holat": return can.devices(user) ? json(await repo.listDevices()) : deny();
-      case "/api/davomat": return can.seeAll(user) ? json(await attendance(parseDate(c))) : deny();
+      case "/api/davomat": return can.seeAll(user) && can.seeJournal(user) ? json(await attendance(parseDate(c))) : deny();
       case "/api/jurnal": {
         if (!can.seeJournal(user)) return deny();
         const [day] = await buildJournal(repo, admin, [parseDate(c)], { now: c.now, departmentIds: scopeOf(user) });

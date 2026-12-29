@@ -1,5 +1,8 @@
 // Panel sahifalari (faqat o'qish). O'zgartiruvchi amallar actions.ts da.
 
+import { toConfig } from "../admin/devices.ts";
+import { PERMS, type RolePerms } from "../admin/perms.ts";
+import { effectiveSettings, type EnvSettings } from "../admin/settings.ts";
 import type { Admin, Person } from "../admin/store.ts";
 import { ROLE_NAMES, type Role } from "../admin/types.ts";
 import {
@@ -22,6 +25,8 @@ export interface WebOptions {
   workDays?: Set<number>;
   lateGraceMin: number;
   now?: () => Date;
+  /** .env dagi Telegram va hisobot sozlamalari (paneldagi qiymat ustun turadi). */
+  env?: Partial<EnvSettings>;
 }
 
 export interface Ctx {
@@ -31,6 +36,7 @@ export interface Ctx {
   user: SessionUser;
   q: URLSearchParams;
   now: Date;
+  env: EnvSettings;
 }
 
 export const dt = (d: Date | null) => (d ? `${localDate(d)} ${localTime(d)}` : "—");
@@ -84,9 +90,9 @@ function stateCell(d: DeviceRow): string {
 }
 const DIR: Record<string, string> = { IN: "kirish", OUT: "chiqish" };
 
-function devicesTable(devices: DeviceRow[], now: Date, full: boolean): string {
+function devicesTable(devices: DeviceRow[], now: Date, full: boolean, edit = false): string {
   const rows = devices.map((d) => `<tr>
-    <td><b>${esc(d.name)}</b><div class="small mut">${esc(d.code)}${d.location ? " · " + esc(d.location) : ""}</div></td>
+    <td><b>${edit ? `<a href="/qurilma?kod=${encodeURIComponent(d.code)}">${esc(d.name)}</a>` : esc(d.name)}</b><div class="small mut">${esc(d.code)}${d.location ? " · " + esc(d.location) : ""}</div></td>
     <td>${stateCell(d)}${d.state === "OFFLINE" && d.stateSince ? `<div class="small bad">${now.getTime() - d.stateSince.getTime() < 60_000 ? "hozirgina o'chdi" : humanDuration(now.getTime() - d.stateSince.getTime()) + " dan beri"}</div>` : ""}
       ${d.lastError ? `<div class="small mut">${esc(d.lastError)}</div>` : ""}</td>
     ${full ? `<td class="num">${esc(d.host)}<div class="small mut">${d.latencyMs != null ? d.latencyMs + " ms" : ""}</div></td>
@@ -113,7 +119,9 @@ export async function devicesPage(c: Ctx): Promise<string> {
       <div class="card"><div class="n ${off ? "bad" : ""}">${off}</div><div class="l">o'chiq terminal</div></div>
       <div class="card"><div class="n">${active.length}</div><div class="l">nazoratdagi terminal</div></div>
     </div>
-    ${devicesTable(devices, c.now, true)}
+    ${can.editDevices(c.user) ? `<p><a class="btn" href="/qurilma">+ Qurilma qo'shish</a> <span class="small mut">Tahrirlash uchun terminal nomini bosing.</span></p>` : ""}
+    ${devicesTable(devices.filter((d) => d.enabled || c.q.get("hammasi") === "1"), c.now, true, can.editDevices(c.user))}
+    ${devices.some((d) => !d.enabled) && c.q.get("hammasi") !== "1" ? `<p class="small"><a href="/qurilmalar?hammasi=1">Ro'yxatdan olib tashlangan qurilmalarni ham ko'rsatish</a></p>` : ""}
     <h2>Holat o'zgarishlari</h2>
     <table><thead><tr><th>Vaqt</th><th>Terminal</th><th>Hodisa</th><th>Izoh</th></tr></thead>
     <tbody>${log || `<tr><td colspan="4" class="mut">Hali o'zgarish yo'q</td></tr>`}</tbody></table>
@@ -219,15 +227,15 @@ export async function journalPage(c: Ctx): Promise<string> {
     <form class="f" method="get"><label>Sana <input type="date" name="sana" value="${esc(date)}"></label>
       ${await deptSelect(c, selected)}<input name="q" placeholder="F.I.Sh yoki ID" value="${esc(qs)}">${st ? `<input type="hidden" name="holat" value="${esc(st)}">` : ""}
       <button>Ko'rsatish</button>
-      <a class="btn ghost" href="/davomat.csv?sana=${esc(date)}${selected ? `&bolim=${esc(selected)}` : ""}">Excel (CSV)</a></form>
+      ${can.export(c.user) ? `<a class="btn ghost" href="/davomat.csv?sana=${esc(date)}${selected ? `&bolim=${esc(selected)}` : ""}">Excel (CSV)</a>` : ""}</form>
     ${day.dayOff ? `<p class="warn">Dam olish kuni${day.holiday ? ` (${esc(day.holiday)})` : ""}: kechikish va kelmaganlar hisoblanmaydi.</p>` : ""}
     ${day.noData ? `<p class="warn">Bu kunda hech bir terminaldan o'tish yozilmagan (tizim hali ishlamagan yoki terminallar o'chiq bo'lgan), shuning uchun kun hisobga olinmaydi.</p>` : ""}
     <div class="chips">${chips}</div>
     <table><thead>${JOURNAL_HEAD()}</thead>
     <tbody>${journalRowsHtml(rows) || `<tr><td colspan="10" class="mut">Bu tanlovda yozuv yo'q</td></tr>`}</tbody></table>
-    <form class="f" method="get" action="/davomat-davr.csv"><span class="small mut">Davr bo'yicha Excel:</span>
+    ${can.export(c.user) ? "" : "<!--"}<form class="f" method="get" action="/davomat-davr.csv"><span class="small mut">Davr bo'yicha Excel:</span>
       <input type="date" name="dan" value="${mFrom}"><input type="date" name="gacha" value="${esc(date)}">
-      ${selected ? `<input type="hidden" name="bolim" value="${esc(selected)}">` : ""}<button class="ghost">Yuklab olish</button></form>
+      ${selected ? `<input type="hidden" name="bolim" value="${esc(selected)}">` : ""}<button class="ghost">Yuklab olish</button></form>${can.export(c.user) ? "" : "-->"}
     ${day.unknown ? `<p class="small mut">Tanilmagan yoki ro'yxatda yo'q urinishlar: ${day.unknown}. <a href="/hodisalar?sana=${date}&natija=FAIL">Hodisalar</a></p>` : ""}`);
 }
 
@@ -265,10 +273,10 @@ export async function reportsPage(c: Ctx): Promise<string> {
   return render(c, "Hisobotlar", "/hisobotlar", `
     <form class="f" method="get"><label>Dan <input type="date" name="dan" value="${from}"></label><label>Gacha <input type="date" name="gacha" value="${to}"></label>
       ${await deptSelect(c, selected)}<button>Ko'rsatish</button></form>
-    <div class="box"><h2>Excel hisobotlar</h2><div class="f" style="margin:0">
+    <div class="box"><h2>Hisobotlar</h2><div class="f" style="margin:0">
       <a class="btn" href="/tabel?oy=${to.slice(0, 7)}${selected ? `&bolim=${esc(selected)}` : ""}">Oylik tabel (${to.slice(0, 7)})</a>
-      <a class="btn ghost" href="/davomat-davr.csv?${qs}">Keldi-ketdi jadvali (CSV)</a>
-      <a class="btn ghost" href="/intizom.csv?${qs}">Intizom hisoboti (CSV)</a></div></div>
+      ${can.export(c.user) ? `<a class="btn ghost" href="/davomat-davr.csv?${qs}">Keldi-ketdi jadvali (CSV)</a>
+      <a class="btn ghost" href="/intizom.csv?${qs}">Intizom hisoboti (CSV)</a>` : ""}</div></div>
     <h2>Intizom bo'yicha e'tibor talab qiladiganlar · ${from} — ${to}</h2>
     <table><thead><tr><th>#</th><th>Xodim</th><th>Bo'lim</th><th>Ish kuni</th><th>Kelgan</th><th>Kelmagan</th><th>Kechikish</th><th>Erta ketish</th><th>Chiqish yo'q</th><th>Ta'til</th><th>Ishlagan</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="11" class="mut">Bu davrda qoidabuzarlik yo'q</td></tr>`}</tbody></table>
@@ -322,7 +330,7 @@ export async function tabelPage(c: Ctx): Promise<string> {
   }).join("");
   return render(c, `Tabel · ${oy}`, "/hisobotlar", `
     <form class="f" method="get"><label>Oy <input type="month" name="oy" value="${oy}"></label>${await deptSelect(c, selected)}<button>Ko'rsatish</button>
-      <a class="btn ghost" href="/tabel.csv?oy=${oy}${selected ? `&bolim=${esc(selected)}` : ""}">Excel (CSV)</a></form>
+      ${can.export(c.user) ? `<a class="btn ghost" href="/tabel.csv?oy=${oy}${selected ? `&bolim=${esc(selected)}` : ""}">Excel (CSV)</a>` : ""}</form>
     <p class="small mut">Belgilar: + ish kuni to'liq, K kech keldi, E erta ketdi, KE ikkalasi, ? chiqish yozilmagan, — kelmadi, T ta'til/kasallik, D dam olish.</p>
     <div style="overflow-x:auto"><table class="tabel"><thead><tr><th>Xodim</th>${head}<th>Keldi</th><th>Kelmadi</th><th>Kech</th><th>Soat</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="${dates.length + 5}" class="mut">Ma'lumot yo'q</td></tr>`}</tbody></table></div>`);
@@ -444,7 +452,7 @@ export async function personEditPage(c: Ctx): Promise<string | null> {
       <div><button>Saqlash</button> <a class="btn ghost" href="/xodimlar">Orqaga</a></div></form>
     <h2>Ta'til va kasalliklar</h2>
     <table><thead><tr><th>Turi</th><th>Oraliq</th><th>Izoh</th></tr></thead><tbody>${leaves.map((l) => `<tr><td>${esc(types.get(l.typeId) ?? l.typeId)}</td><td class="num">${l.from} — ${l.to}</td><td>${esc(l.note ?? "")}</td></tr>`).join("") || `<tr><td colspan="3" class="mut">Yozuv yo'q</td></tr>`}</tbody></table>
-    <p><a href="/tatillar?xodim=${encodeURIComponent(p.employeeNo)}">Ta'til yoki kasallik qo'shish</a> · <a href="/davomat?q=${encodeURIComponent(p.employeeNo)}">Bugungi davomat</a></p>`);
+    <p>${can.leaves(c.user) ? `<a href="/tatillar?xodim=${encodeURIComponent(p.employeeNo)}">Ta'til yoki kasallik qo'shish</a> · ` : ""}<a href="/davomat?q=${encodeURIComponent(p.employeeNo)}">Bugungi davomat</a></p>`);
 }
 
 // ---------- Smenalar ----------
@@ -556,3 +564,83 @@ export async function auditPage(c: Ctx): Promise<string> {
     <tbody>${list.map((a) => `<tr><td class="num">${dt(a.at)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.object)}</td><td class="small">${esc(a.detail ?? "")}</td><td class="small mut">${esc(a.ip ?? "")}</td></tr>`).join("") || `<tr><td colspan="6" class="mut">Yozuv yo'q</td></tr>`}</tbody></table>
     ${list.length === 500 ? `<p class="small mut">Faqat oxirgi 500 ta ko'rsatildi.</p>` : ""}`);
 }
+
+// ---------- Ruxsatlar ----------
+
+export async function permsPage(c: Ctx): Promise<string> {
+  const m = await c.admin.rolePerms();
+  const roles = Object.keys(m) as (keyof RolePerms)[];
+  let group = "";
+  const rows = PERMS.map((p) => {
+    const g = p.group !== group ? `<tr><td colspan="${roles.length + 2}" style="background:var(--bg);font-weight:600">${esc(p.group)}</td></tr>` : "";
+    group = p.group;
+    return g + `<tr><td>${esc(p.name)}</td><td style="text-align:center"><input type="checkbox" checked disabled title="Administrator doim hamma narsaga ega"></td>
+      ${roles.map((r) => `<td style="text-align:center"><input type="checkbox" name="p.${r}" value="${p.key}" ${m[r].includes(p.key) ? "checked" : ""} aria-label="${esc(ROLE_NAMES[r])}: ${esc(p.name)}"></td>`).join("")}</tr>`;
+  }).join("");
+  return render(c, "Ruxsatlar", "/ruxsatlar", `
+    <p class="small mut">Har bir rol qaysi oynalarni ochishi va nimani o'zgartira olishini belgilang. Ruxsat berilmagan sahifa menyuda ko'rinmaydi va to'g'ridan-to'g'ri manzil bilan ham ochilmaydi.
+    Administrator roli doim hamma narsaga ega. "Foydalanuvchilar" va "Ruxsatlar" faqat administratorga ochiq.
+    "Mening davomatim" xodim ID si bog'langan har bir foydalanuvchiga ochiq.</p>
+    <form method="post" action="/ruxsatlar"><table><thead><tr><th>Oyna yoki amal</th><th style="text-align:center">${esc(ROLE_NAMES.admin)}</th>${roles.map((r) => `<th style="text-align:center">${esc(ROLE_NAMES[r])}</th>`).join("")}</tr></thead>
+    <tbody>${rows}</tbody></table><button>Saqlash</button></form>
+    <p class="small mut">"Hamma bo'limlarni ko'radi" belgilanmagan rol faqat foydalanuvchiga biriktirilgan bo'lim(lar)ni ko'radi (Foydalanuvchilar sahifasida tanlanadi).</p>`);
+}
+
+// ---------- Qurilma kartasi ----------
+
+export async function deviceEditPage(c: Ctx): Promise<string | null> {
+  const code = c.q.get("kod");
+  const list = (await c.admin.storedDevices()) ?? [];
+  const d = code ? list.find((x) => x.code === code) : null;
+  if (code && !d) return null;
+  const v = d ? toConfig(d) : null;
+  const row = d ? (await c.repo.listDevices()).find((x) => x.code === d.code) : null;
+  const nextCode = `FT-${list.length + 1}`;
+  const dir = v?.direction ?? "IN";
+  return render(c, d ? d.name : "Yangi qurilma", "/qurilmalar", `
+    <form class="box" method="post" action="/qurilma"><input type="hidden" name="asl" value="${esc(d?.code ?? "")}">
+      <div class="grid2">
+        <label>Kod (noyob, keyin o'zgartirmang)<input name="kod" value="${esc(d?.code ?? nextCode)}" required pattern="[A-Za-z0-9_-]{1,32}" ${d ? "readonly" : ""}></label>
+        <label>Nomi<input name="nom" value="${esc(v?.name ?? "")}" required maxlength="80" placeholder="Asosiy kirish"></label>
+        <label>Joyi<input name="joy" value="${esc(v?.location ?? "")}" maxlength="120" placeholder="Bosh bino, 1-qavat"></label>
+        <label>IP manzil<input name="host" value="${esc(v?.host ?? "")}" required placeholder="192.168.1.50"></label>
+        <label>Port<input type="number" name="port" min="1" max="65535" value="${v?.port ?? 80}"></label>
+        <label>Login (terminaldagi alohida foydalanuvchi)<input name="login" value="${esc(v?.username ?? "monitor")}" autocomplete="off"></label>
+        <label>Parol ${d ? "(bo'sh qoldirilsa o'zgarmaydi)" : ""}<input type="password" name="parol" autocomplete="new-password" ${d ? "" : "required"}></label>
+        <label>Yo'nalish<select name="yonalish">${(["IN", "OUT", "BOTH"] as const).map((x) => opt(x, x === "IN" ? "Kirish" : x === "OUT" ? "Chiqish" : "Kirish va chiqish (bitta terminal)", x === dir)).join("")}</select></label>
+        <label>Kirish o'quvchisi raqami (faqat "kirish va chiqish" uchun)<input type="number" name="oquvchi" min="1" max="8" value="${v?.inReaderNo ?? 1}"></label>
+        <label><span><input type="checkbox" name="https" value="1" ${v?.https ? "checked" : ""}> HTTPS orqali ulanish</span></label>
+        <label><span><input type="checkbox" name="davomat" value="1" ${v?.attendance === false ? "" : "checked"}> ish davomatiga kiradi (yotoqxona uchun olib tashlang)</span></label>
+        <label><span><input type="checkbox" name="faol" value="1" ${v?.enabled === false ? "" : "checked"}> nazoratda</span></label>
+      </div>
+      <p class="small mut">Tizim terminaldan faqat o'qiydi: holat, o'tishlar va xodimlar ro'yxati. Terminalda <b>admin</b> emas, alohida <b>monitor</b> foydalanuvchisini oching. Parol bazada shifrlangan holda saqlanadi.</p>
+      <div class="f" style="margin:0"><button name="amal" value="saqla">Saqlash</button><button class="ghost" name="amal" value="tekshir">Ulanishni tekshirish</button>
+        <a class="btn ghost" href="/qurilmalar">Orqaga</a>
+        ${d ? `<button class="danger" name="amal" value="ochir" formnovalidate onclick="return confirm('Qurilmani ro\'yxatdan olib tashlaysizmi? O\'tishlar tarixi saqlanadi.')">Ro'yxatdan olib tashlash</button>` : ""}</div></form>
+    ${row ? `<div class="box"><h2>Holati</h2><p style="margin:0">${row.state === "ONLINE" ? `<span class="ok">ishlayapti</span>` : row.state === "OFFLINE" ? `<span class="bad">o'chiq</span>` : "tekshirilmoqda"}
+      · model: ${esc(row.model ?? "—")} ${esc(row.firmwareVersion ?? "")} · oxirgi javob: ${dt(row.lastOkAt)} · oxirgi o'tish: ${dt(row.lastEventAt)}${row.lastError ? `<br><span class="small mut">${esc(row.lastError)}</span>` : ""}</p></div>` : ""}`);
+}
+
+// ---------- Sozlamalar ----------
+
+export async function settingsPage(c: Ctx): Promise<string> {
+  const s = await c.admin.settings();
+  const eff = await effectiveSettings(c.admin, c.env);
+  const mode = s.dailyReportTime === "" ? "yoq" : s.dailyReportTime ? "vaqt" : "env";
+  const envTime = c.env.dailyReportMin != null ? hhmm(c.env.dailyReportMin) : "yuborilmaydi";
+  const mask = (t?: string) => (t ? `${t.split(":")[0]}:••••••${t.slice(-4)}` : "kiritilmagan");
+  return render(c, "Sozlamalar", "/sozlamalar", `
+    <form class="box" method="post" action="/sozlamalar"><input type="hidden" name="amal" value="saqla">
+      <div class="grid2">
+        <label>Tashkilot nomi (bo'sh: .env dagi "${esc(c.env.orgName || "—")}")<input name="tashkilot" value="${esc(s.orgName ?? "")}" maxlength="120"></label>
+        <label>Telegram bot tokeni · hozirgi: ${esc(mask(eff.telegramToken))}${eff.telegramToken && !eff.tokenFromPanel ? " (.env dan)" : ""}<input name="token" type="password" autocomplete="off" placeholder="yangisini kiritsangiz almashadi"></label>
+        <label>Telegram chat ID lari, vergul bilan (bo'sh: .env dagi)<input name="chatlar" value="${esc((s.telegramChatIds ?? []).join(", "))}" placeholder="${esc(c.env.telegramChatIds.join(", ") || "-1001234567890")}"></label>
+        <label>Kunlik hisobot<select name="hisobot_rejim">${opt("env", `.env dagidek (${envTime})`, mode === "env")}${opt("vaqt", "Shu vaqtda yuborilsin", mode === "vaqt")}${opt("yoq", "Yuborilmasin", mode === "yoq")}</select></label>
+        <label>Hisobot vaqti<input type="time" name="hisobot" value="${esc(s.dailyReportTime || "18:30")}"></label>
+        ${eff.tokenFromPanel ? `<label><span><input type="checkbox" name="token_ochir" value="1"> paneldagi tokenni o'chirish (.env dagisi ishlatiladi)</span></label>` : ""}
+      </div>
+      <p class="small mut">Telegram'ga terminal o'chdi/tiklandi xabarlari va kunlik hisobot boradi. Token bazada shifrlangan holda saqlanadi. O'zgarish darhol kuchga kiradi, qayta ishga tushirish kerak emas.</p>
+      <div class="f" style="margin:0"><button>Saqlash</button><button class="ghost" name="amal" value="sinov" formnovalidate>Sinov xabarini yuborish</button></div></form>
+    <div class="box"><h2>Faqat .env faylida</h2><p class="small mut" style="margin:0">Ma'lumotlar bazasi, panel porti, <b>${esc(c.o.user)}</b> foydalanuvchisining paroli, terminallarni tekshirish oralig'i va asosiy ish vaqti (WORK_START, WORK_END, WORK_DAYS) .env faylida qoladi: ular o'zgarsa tizimni qayta ishga tushirish kerak. Asosiy smenani Smenalar sahifasida ham tahrirlash mumkin.</p></div>`);
+}
+

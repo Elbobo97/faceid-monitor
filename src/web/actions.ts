@@ -1,7 +1,14 @@
 // Paneldagi o'zgartiruvchi amallar (POST). Har biri ruxsatni tekshiradi, audit jurnaliga yozadi
 // va qayerga qaytishni (xabar bilan) aytadi.
 
+import { toConfig, toStored, validateDevice, type DeviceInput } from "../admin/devices.ts";
+import { ALL_PERMS, type RolePerms } from "../admin/perms.ts";
+import { encrypt } from "../admin/secrets.ts";
+import { effectiveSettings } from "../admin/settings.ts";
 import { DEFAULT_SHIFT_ID, hashPassword, newId } from "../admin/store.ts";
+import { makeAdapters } from "../build.ts";
+import { TelegramNotifier } from "../notify.ts";
+import type { Direction } from "../types.ts";
 import { ROLE_NAMES, type Role, type Shift, type User } from "../admin/types.ts";
 import { parseHHMM } from "../time.ts";
 import { can } from "./auth.ts";
@@ -97,7 +104,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
     }
 
     case "/smena": {
-      need(can.editPeople(c.user));
+      need(can.shifts(c.user));
       const list = await a.shifts();
       const id = f.get("id") ?? "";
       if (amal === "ochir") {
@@ -135,7 +142,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
     }
 
     case "/smena/bolim": {
-      need(can.editPeople(c.user));
+      need(can.shifts(c.user));
       const dept = (await a.departments()).find((d) => d.id === f.get("bolim"));
       if (!dept) return back("/smenalar", false, "Bo'lim topilmadi");
       const shift = (await a.shifts()).find((s) => s.id === f.get("smena"));
@@ -147,7 +154,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
     }
 
     case "/tatil": {
-      need(can.editPeople(c.user));
+      need(can.leaves(c.user));
       const list = await a.leaves();
       if (amal === "ochir") {
         const l = list.find((x) => x.id === f.get("id"));
@@ -168,7 +175,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
     }
 
     case "/tatil/tur": {
-      need(can.editPeople(c.user));
+      need(can.leaves(c.user));
       const list = await a.leaveTypes();
       if (amal === "ochir") {
         const t = list.find((x) => x.id === f.get("id"));
@@ -186,7 +193,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
     }
 
     case "/bayram": {
-      need(can.editPeople(c.user));
+      need(can.leaves(c.user));
       const list = await a.holidays();
       const date = f.get("sana") ?? "";
       if (!isDate(date)) return back("/tatillar", false, "Sana noto'g'ri");
@@ -241,6 +248,106 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
       await a.saveUsers(users);
       await log("Foydalanuvchi o'zgardi", login, changes.join("; ") || undefined);
       return back("/foydalanuvchilar", true, "Saqlandi");
+    }
+
+    case "/ruxsatlar": {
+      need(can.users(c.user));
+      const before = await a.rolePerms();
+      const next = {} as RolePerms;
+      const changes: string[] = [];
+      for (const role of Object.keys(before) as (keyof RolePerms)[]) {
+        const picked = new Set(f.getAll(`p.${role}`));
+        next[role] = ALL_PERMS.filter((p) => picked.has(p));
+        const added = next[role].filter((p) => !before[role].includes(p)), removed = before[role].filter((p) => !next[role].includes(p));
+        if (added.length || removed.length) changes.push(`${ROLE_NAMES[role]}: ${[...added.map((x) => "+" + x), ...removed.map((x) => "-" + x)].join(" ")}`);
+      }
+      await a.saveRolePerms(next);
+      await log("Ruxsatlar o'zgardi", "rollar", changes.join("; ") || "o'zgarish yo'q");
+      return back("/ruxsatlar", true, changes.length ? "Saqlandi. Foydalanuvchilar keyingi sahifa ochilishida yangi ruxsat bilan ishlaydi." : "O'zgarish yo'q");
+    }
+
+    case "/qurilma": {
+      need(can.editDevices(c.user));
+      const list = (await a.storedDevices()) ?? [];
+      const orig = f.get("asl") ?? "";
+      const cur = list.find((d) => d.code === orig);
+      if (amal === "ochir") {
+        if (!cur) return back("/qurilmalar", false, "Qurilma topilmadi");
+        const rest = list.filter((d) => d.code !== orig);
+        await a.saveStoredDevices(rest);
+        await c.repo.syncDevices(rest.map(toConfig));
+        await log("Qurilma ro'yxatdan olib tashlandi", `${cur.name} (${cur.code})`, `${cur.host}; tarixi saqlanadi`);
+        return back("/qurilmalar", true, `${cur.name} ro'yxatdan olib tashlandi. O'tishlar tarixi saqlanadi.`);
+      }
+      const input: DeviceInput = {
+        code: clean(f.get("kod"), 32), name: clean(f.get("nom"), 80), location: clean(f.get("joy"), 120),
+        host: clean(f.get("host"), 253), port: Number(f.get("port") || 80), https: f.get("https") === "1",
+        username: clean(f.get("login"), 64) || "admin", password: f.get("parol") || null,
+        direction: (f.get("yonalish") ?? "") as Direction, inReaderNo: Number(f.get("oquvchi") || 1),
+        attendance: f.get("davomat") === "1", enabled: f.get("faol") === "1",
+      };
+      const back2 = cur ? `/qurilma?kod=${encodeURIComponent(cur.code)}` : "/qurilma";
+      const err = validateDevice(input, list.filter((d) => d.code !== orig));
+      if (err) return back(back2, false, err);
+      if (!cur && !input.password) return back(back2, false, "Yangi qurilma uchun parol kiriting");
+      const cfg = { ...input, adapter: cur?.adapter ?? "hikvision" as const, location: input.location || undefined,
+        password: input.password ?? (cur ? toConfig(cur).password : "") };
+      if (amal === "tekshir") {
+        const ad = makeAdapters([cfg]).get(cfg.code)!;
+        const st = await ad.getStatus();
+        await log("Qurilma ulanishi tekshirildi", `${cfg.name} (${cfg.host})`, st.online ? (st.error ?? "tarmoqda") : (st.error ?? "javob yo'q"));
+        const ok = st.online && !st.error;
+        const text = ok ? `Ulandi: ${st.info?.model ?? "model noma'lum"}${st.info?.firmwareVersion ? " " + st.info.firmwareVersion : ""}, ${st.latencyMs ?? "?"} ms. Saqlash uchun "Saqlash" ni bosing.`
+          : st.online ? `Terminal tarmoqda, lekin: ${st.error}` : `Javob yo'q: ${st.error ?? "tarmoq yopiq yoki IP noto'g'ri"}`;
+        return back(back2, ok, text);
+      }
+      const stored = toStored(cfg);
+      const next = cur ? list.map((d) => (d.code === orig ? stored : d)) : [...list, stored];
+      await a.saveStoredDevices(next);
+      await c.repo.syncDevices(next.map(toConfig));
+      const changes: string[] = [];
+      if (cur) {
+        for (const k of ["name", "host", "port", "username", "direction", "inReaderNo", "attendance", "enabled", "location", "https"] as const) {
+          if ((cur as any)[k] !== (stored as any)[k] && !((cur as any)[k] == null && !(stored as any)[k])) changes.push(`${k}: ${(stored as any)[k] ?? "—"}`);
+        }
+        if (input.password) changes.push("parol almashtirildi");
+      }
+      await log(cur ? "Qurilma o'zgardi" : "Qurilma qo'shildi", `${cfg.name} (${cfg.code})`, cur ? changes.join("; ") || "o'zgarish yo'q" : `${cfg.host}:${cfg.port}, ${cfg.direction}`);
+      return back(`/qurilma?kod=${encodeURIComponent(cfg.code)}`, true, "Saqlandi. Kuzatuvchi bir daqiqa ichida yangi sozlama bilan ishlaydi.");
+    }
+
+    case "/sozlamalar": {
+      need(can.settings(c.user));
+      const cur = await a.settings();
+      if (amal === "sinov") {
+        const eff = await effectiveSettings(a, c.env);
+        if (!eff.telegramToken || !eff.telegramChatIds.length) return back("/sozlamalar", false, "Telegram tokeni yoki chat ID kiritilmagan");
+        await new TelegramNotifier(eff.telegramToken, eff.telegramChatIds, eff.orgName).send(`Sinov xabari: Face ID nazorati panelidan (${c.user.login}).`);
+        await log("Telegram sinov xabari yuborildi", eff.telegramChatIds.join(", "));
+        return back("/sozlamalar", true, "Sinov xabari yuborildi. Telegram'da kelganini tekshiring (kelmasa, konsol logida sabab yozilgan).");
+      }
+      const time = (f.get("hisobot") ?? "").trim();
+      const mode = f.get("hisobot_rejim") ?? "env";
+      if (mode === "vaqt" && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) return back("/sozlamalar", false, "Hisobot vaqti HH:MM ko'rinishida bo'lsin");
+      const chats = (f.get("chatlar") ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+      if (chats.some((x) => !/^-?\d{3,20}$|^@[A-Za-z0-9_]{4,64}$/.test(x))) return back("/sozlamalar", false, "Chat ID raqam (masalan -1001234567890) yoki @kanal nomi bo'lsin");
+      const token = (f.get("token") ?? "").trim();
+      if (token && !/^\d{5,15}:[A-Za-z0-9_-]{30,64}$/.test(token)) return back("/sozlamalar", false, "Bot tokeni @BotFather bergan ko'rinishda emas");
+      const next = {
+        orgName: clean(f.get("tashkilot"), 120) || null,
+        telegramTokenEnc: f.get("token_ochir") === "1" ? null : token ? encrypt(token) : cur.telegramTokenEnc ?? null,
+        telegramChatIds: chats.length ? chats : null,
+        dailyReportTime: mode === "vaqt" ? time : mode === "yoq" ? "" : null,
+      };
+      await a.saveSettings(next);
+      const changes: string[] = [];
+      if ((cur.orgName ?? null) !== next.orgName) changes.push(`tashkilot: ${next.orgName ?? ".env dagisi"}`);
+      if (token) changes.push("bot tokeni almashtirildi");
+      if (f.get("token_ochir") === "1") changes.push("paneldagi bot tokeni o'chirildi");
+      if (JSON.stringify(cur.telegramChatIds ?? null) !== JSON.stringify(next.telegramChatIds)) changes.push(`chatlar: ${chats.join(", ") || ".env dagisi"}`);
+      if ((cur.dailyReportTime ?? null) !== next.dailyReportTime) changes.push(`kunlik hisobot: ${next.dailyReportTime === "" ? "yuborilmaydi" : next.dailyReportTime ?? ".env dagisi"}`);
+      await log("Sozlamalar o'zgardi", "tizim", changes.join("; ") || "o'zgarish yo'q");
+      return back("/sozlamalar", true, "Saqlandi");
     }
   }
   throw new Forbidden();

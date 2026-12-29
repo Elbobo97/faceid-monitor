@@ -68,6 +68,7 @@ save(".env", [
   line("ORG_NAME", org), line("WEB_USER", "admin"), line("WEB_PASSWORD", webPassword),
   line("WORK_START", start), line("WORK_END", end), line("WORK_DAYS", days), line("TELEGRAM_BOT_TOKEN", token), line("TELEGRAM_CHAT_ID", chat),
   "# Qolgan sozlamalar va izohlar: .env.example",
+  "# Terminal parollari va Telegram tokenini bazada shifrlash kaliti. Yo'qotmang:", line("SECRET_KEY", randomBytes(32).toString("base64url")),
   "# Faqat Docker uchun (baza paroli):", line("DB_PASSWORD", randomBytes(18).toString("base64url")), "",
 ].join("\n"));
 save("devices.json", JSON.stringify(devices, null, 2) + "\n");

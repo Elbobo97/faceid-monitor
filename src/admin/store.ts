@@ -4,7 +4,8 @@
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import type { Repo } from "../repo/types.ts";
 import { weekday } from "../time.ts";
-import type { PersonRow } from "../types.ts";
+import type { DeviceConfig, PersonRow } from "../types.ts";
+import { DEFAULT_ROLE_PERMS, type RolePerms } from "./perms.ts";
 import type { AuditEntry, Department, Holiday, Leave, LeaveType, Profile, Shift, User } from "./types.ts";
 
 export interface AdminDefaults {
@@ -45,6 +46,18 @@ export interface DaySchedule {
 }
 
 export const DEFAULT_SHIFT_ID = "asosiy";
+
+/** Bazada saqlanadigan qurilma: parol shifrlangan. */
+export type StoredDevice = Omit<DeviceConfig, "password"> & { passwordEnc?: string | null };
+
+/** Paneldan o'zgartiriladigan sozlamalar. Bo'sh qiymat: .env dagisi olinadi. */
+export interface Settings {
+  orgName?: string | null;
+  telegramTokenEnc?: string | null;
+  telegramChatIds?: string[] | null;
+  /** "18:30"; "" - yuborilmaydi; null/yo'q - .env dagisi. */
+  dailyReportTime?: string | null;
+}
 
 const DEFAULT_LEAVE_TYPES: LeaveType[] = [
   { id: "tatil", name: "Mehnat ta'tili", paid: true },
@@ -112,6 +125,18 @@ export class Admin {
 
   users() { return this.list<User>("users"); }
   saveUsers(v: User[]) { return this.repo.putDoc("users", v); }
+
+  async rolePerms(): Promise<RolePerms> {
+    return { ...DEFAULT_ROLE_PERMS, ...((await this.repo.getDoc<Partial<RolePerms>>("rolePerms")) ?? {}) };
+  }
+  saveRolePerms(v: RolePerms) { return this.repo.putDoc("rolePerms", v); }
+
+  async settings(): Promise<Settings> { return (await this.repo.getDoc<Settings>("settings")) ?? {}; }
+  saveSettings(v: Settings) { return this.repo.putDoc("settings", v); }
+
+  /** null: qurilmalar hali bazaga ko'chirilmagan (devices.json dan olinadi). */
+  storedDevices() { return this.repo.getDoc<StoredDevice[]>("devices"); }
+  saveStoredDevices(v: StoredDevice[]) { return this.repo.putDoc("devices", v); }
 
   /** Sessiya cookie'lari uchun maxfiy kalit. Bir marta yaratiladi va bazada saqlanadi (qayta ishga tushganda ham amal qiladi). */
   async secret(): Promise<string> {

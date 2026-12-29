@@ -67,12 +67,16 @@ export interface PageOpts { refreshSec?: number; org?: string; user?: SessionUse
 export function nav(user: SessionUser | null | undefined): [string, string][] {
   if (!user) return [["/", "Qurilmalar"], ["/davomat", "Davomat"], ["/hodisalar", "Hodisalar"]];
   const n: [string, string][] = [];
-  if (can.seeJournal(user)) n.push(["/", "Bosh sahifa"], ["/davomat", "Davomat jurnali"], ["/hisobotlar", "Hisobotlar"]);
+  if (can.seeJournal(user)) n.push(["/", "Bosh sahifa"], ["/davomat", "Davomat jurnali"]);
+  if (can.reports(user)) n.push(["/hisobotlar", "Hisobotlar"]);
   if (user.employeeNo) n.push(["/men", "Mening davomatim"]);
-  if (can.seeJournal(user)) n.push(["/xodimlar", "Xodimlar"]);
-  if (can.editPeople(user)) n.push(["/smenalar", "Smenalar"], ["/tatillar", "Ta'til va bayramlar"]);
+  if (can.seePeople(user)) n.push(["/xodimlar", "Xodimlar"]);
+  if (can.shifts(user)) n.push(["/smenalar", "Smenalar"]);
+  if (can.leaves(user)) n.push(["/tatillar", "Ta'til va bayramlar"]);
   if (can.devices(user)) n.push(["/qurilmalar", "Qurilmalar"], ["/hodisalar", "Hodisalar"]);
-  if (can.users(user)) n.push(["/foydalanuvchilar", "Foydalanuvchilar"], ["/audit", "Audit"]);
+  if (can.settings(user)) n.push(["/sozlamalar", "Sozlamalar"]);
+  if (can.users(user)) n.push(["/foydalanuvchilar", "Foydalanuvchilar"], ["/ruxsatlar", "Ruxsatlar"]);
+  if (can.audit(user)) n.push(["/audit", "Audit"]);
   return n;
 }
 

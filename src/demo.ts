@@ -3,6 +3,8 @@
 // Boshqa rollar: rahbar / demo1234 (bitta bo'lim boshlig'i), kadrlar / demo1234, xodim / demo1234.
 
 import { MockAdapter } from "./adapters/mock.ts";
+import { toStored } from "./admin/devices.ts";
+import { _setKey } from "./admin/secrets.ts";
 import { Admin, hashPassword } from "./admin/store.ts";
 import { shiftDate } from "./journal.ts";
 import { Monitor } from "./monitor.ts";
@@ -109,6 +111,8 @@ await repo.syncDevices(cfgs);
 const grace = 10;
 const workDays = new Set([1, 2, 3, 4, 5, 6]);
 const admin = new Admin(repo, { workStartMin: 540, workEndMin: 1080, saturdayEndMin: 840, workDays, graceMin: grace });
+_setKey("demo"); // demoda kalit fayli yaratilmasin
+await admin.saveStoredDevices(cfgs.map((c) => toStored({ ...c, username: "monitor", password: "demo" })));
 await admin.saveDepartments(DEPTS);
 await admin.saveShifts([
   { id: "asosiy", name: "Asosiy", startMin: 540, endMin: 1080, saturdayEndMin: 840, daysOff: [7], graceMin: null },

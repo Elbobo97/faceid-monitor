@@ -57,7 +57,7 @@ npm start
 
 ## Zaxira nusxa va ko'chirish
 
-Avval tizimni to'xtating, keyin `data` papkasi, `.env` va `devices.json` ni nusxalang. Yangi kompyuterda shu fayllarni joyiga qo'yib ishga tushirsangiz, tarix saqlanib qoladi. `.env` va `devices.json` da parollar bor, ularni ochiq joyga qo'ymang.
+Avval tizimni to'xtating, keyin `data` papkasi, `.env` va `secret.key` (bo'lsa) ni nusxalang. Yangi kompyuterda shu fayllarni joyiga qo'yib ishga tushirsangiz, tarix saqlanib qoladi. Terminal parollari bazada shifrlangan, kalit esa `.env` dagi `SECRET_KEY` yoki `secret.key` faylida: kalitsiz nusxadan parollarni o'qib bo'lmaydi, uni yo'qotsangiz terminal parollarini panelda qayta kiritasiz. `.env` ni ochiq joyga qo'ymang.
 
 ## O'rnatish: Docker bilan (server)
 
@@ -80,7 +80,13 @@ Panel: `http://SERVER_IP:8090/` (login `.env` dagi `WEB_USER` va `WEB_PASSWORD`)
 
 Server qayta yoqilsa, tizim o'zi ishga tushadi (`restart: unless-stopped`).
 
-### devices.json maydonlari
+### Qurilmalar: panel va devices.json
+
+Qurilmalar bazada saqlanadi va paneldagi **Qurilmalar** sahifasida qo'shiladi, tahrirlanadi va "Ulanishni tekshirish" tugmasi bilan sinab ko'riladi. Kuzatuvchi o'zgarishni bir daqiqa ichida qabul qiladi, qayta ishga tushirish kerak emas. Ro'yxatdan olib tashlangan qurilmaning o'tishlar tarixi saqlanadi.
+
+`devices.json` faqat **birinchi ishga tushishda** (bazada qurilma hali yo'q bo'lsa) bazaga ko'chiriladi. Keyin fayl o'qilmaydi: o'zgarishlarni panelda qiling. Docker bilan o'rnatishda `.env` dagi `SECRET_KEY` ni albatta to'ldiring, aks holda konteyner qayta yaratilganda shifrlash kaliti yo'qoladi.
+
+Fayl maydonlari (paneldagi maydonlar ham shular):
 
 | Maydon | Majburiy | Ma'nosi |
 |---|---|---|
@@ -117,6 +123,8 @@ Panelga login sahifasi orqali kiriladi. `.env` dagi `WEB_USER` / `WEB_PASSWORD` 
 | Kuzatuvchi | Hamma bo'lim, faqat ko'rish |
 | Xodim | Faqat "Mening davomatim" |
 
+Qaysi rol qaysi oynani ochishini administrator **Ruxsatlar** sahifasida o'zgartiradi (jadvaldagi har bir katak: bitta oyna yoki amal). Yuqoridagi jadval odatiy holat. Administrator roli doim hamma narsaga ega, "Foydalanuvchilar" va "Ruxsatlar" faqat unga ochiq. Ruxsat berilmagan oyna menyuda ko'rinmaydi va manzil orqali ham ochilmaydi.
+
 Sahifalar:
 
 - **Bosh sahifa:** bugun nechta keldi (vaqtida va kech), hali kelmagan, ketgan, ichkarida, terminallar holati. "E'tibor kerak" ro'yxati: o'chiq terminal, tanilmagan urinishlar, kecha ketgani yozilmaganlar, 3 va undan ko'p ish kuni ketma-ket kelmaganlar, bo'limsiz xodimlar. 7/14/30 kunlik trend va bo'limlar reytingi (eng past davomat tepada).
@@ -125,7 +133,10 @@ Sahifalar:
 - **Xodimlar:** qidiruv, bo'lim bo'yicha filtr, xodim kartasi (bo'lim, lavozim, smena, "ishdan bo'shagan", "davomati yuritilmaydi"). Terminalga hali yozilmagan xodimni qo'lda qo'shish. Bo'limlarni qo'shish, nomlash va o'chirish shu sahifada.
 - **Smenalar:** ish boshlanishi va tugashi, shanba qisqa kuni, dam olish kunlari, kechikishga ruxsat. Tungi smena (masalan 20:00-08:00) ham bo'ladi: ketish ertasi kuni hisoblanadi. Smena bo'limga yoki bitta xodimga biriktiriladi. Birinchi "Asosiy" smena `.env` dagi `WORK_START`, `WORK_END`, `WORK_DAYS` dan olinadi.
 - **Ta'til va bayramlar:** ta'til, kasallik, xizmat safari va o'zingiz qo'shgan turlar (haq to'lanadimi belgisi bilan). Bayram kunlari: bu kunlarda hech kim "kelmadi" yoki "kech" hisoblanmaydi.
-- **Qurilmalar** va **Hodisalar:** terminallar holati va hamma o'tishlar (avvalgidek).
+- **Hodisalar:** hamma o'tishlar va rad etilgan urinishlar, terminal va natija bo'yicha filtr.
+- **Qurilmalar:** terminal qo'shish, tahrirlash, "Ulanishni tekshirish", ro'yxatdan olib tashlash (parol bazada shifrlangan).
+- **Sozlamalar:** tashkilot nomi, Telegram bot tokeni va chatlar, kunlik hisobot vaqti, "Sinov xabarini yuborish". Bo'sh qoldirilgan qiymat `.env` dan olinadi. Port, baza va asosiy ish vaqti `.env` da qoladi.
+- **Ruxsatlar:** rollar va oynalar jadvali.
 - **Audit jurnali:** kim qachon kirdi, kim nimani o'zgartirdi va qaysi hisobotni yuklab oldi.
 
 Hech bir terminaldan o'tish yozilmagan o'tgan kun (tizim hali ishlamagan yoki hamma terminallar o'chiq bo'lgan) hisobga olinmaydi, aks holda hamma "kelmadi" bo'lib chiqardi.
@@ -163,7 +174,7 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 - **HikCentral.** Terminallar HikCentral'ga ulangan bo'lsa ham, tizim ular bilan to'g'ridan-to'g'ri ishlay oladi. U faqat o'qigani uchun HikCentral ishiga xalaqit bermasligi kerak, lekin buni birinchi kunlari kuzatib boring. HikCentral OpenAPI orqali ishlaydigan adapter hali yozilmagan.
 - **Shaxsiy ma'lumot.** Bazada xodimlarning ismi va o'tish vaqtlari saqlanadi. Panelni internetga (masalan Tailscale Funnel orqali) ochmang, faqat ichki tarmoqda ishlating.
 - **Terminal soati.** Davomat terminal yozgan vaqt bo'yicha hisoblanadi. Soat orqada bo'lsa ham o'tishlar yo'qolmaydi, lekin vaqti noto'g'ri chiqadi.
-- **Xato parol.** Terminal parolni rad etsa, tizim 15 daqiqa qayta login qilmaydi, aks holda terminal foydalanuvchini bloklashi mumkin. `devices.json` ni to'g'rilagach `docker compose restart faceid` qiling.
+- **Xato parol.** Terminal parolni rad etsa, tizim 15 daqiqa qayta login qilmaydi, aks holda terminal foydalanuvchini bloklashi mumkin. Paneldagi Qurilmalar sahifasida parolni to'g'rilang, keyin "Ulanishni tekshirish" ni bosing.
 
 ## Fayllar
 
@@ -178,7 +189,7 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 | `src/web/pages.ts`, `src/web/actions.ts` | Panel sahifalari va o'zgartiruvchi amallar |
 | `src/web/auth.ts` | Login, cookie, rollar va ruxsatlar |
 | `src/journal.ts` | Davomat jurnali: kun holatlari, smena, ta'til, bayram, tabel va reyting |
-| `src/admin/` | Bo'limlar, smenalar, ta'tillar, xodim kartalari, foydalanuvchilar, audit |
+| `src/admin/` | Bo'limlar, smenalar, ta'tillar, xodim kartalari, foydalanuvchilar, ruxsatlar, qurilmalar, sozlamalar, shifrlash |
 | `src/repo/sqlite.ts` | SQLite bazasi (odatiy) |
 | `src/repo/pg.ts`, `sql/schema.sql` | PostgreSQL jadvallari va so'rovlar |
 | `src/setup.ts` | Sozlash yordamchisi (`npm run setup`) |

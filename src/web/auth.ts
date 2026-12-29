@@ -7,7 +7,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import { verifyPassword, type Admin } from "../admin/store.ts";
-import type { Role } from "../admin/types.ts";
+import { permsOf, type Perm } from "../admin/perms.ts";
+import type { Role, User } from "../admin/types.ts";
 
 export interface SessionUser {
   login: string;
@@ -17,6 +18,8 @@ export interface SessionUser {
   employeeNo: string | null;
   /** .env dagi foydalanuvchi. */
   builtin: boolean;
+  /** Rol bo'yicha ruxsatlar (Ruxsatlar sahifasida sozlanadi). */
+  perms: Set<Perm>;
 }
 
 export const COOKIE = "fid_sess";
@@ -59,8 +62,13 @@ export interface AuthConfig { user: string; password: string }
 export class Auth {
   constructor(private admin: Admin, private cfg: AuthConfig) {}
 
-  private builtinUser(): SessionUser {
-    return { login: this.cfg.user, name: "Administrator", role: "admin", departmentIds: [], employeeNo: null, builtin: true };
+  private async session(u: Pick<User, "login" | "name" | "role" | "departmentIds" | "employeeNo">, builtin: boolean): Promise<SessionUser> {
+    return { login: u.login, name: u.name, role: u.role, departmentIds: u.departmentIds ?? [], employeeNo: u.employeeNo ?? null, builtin,
+      perms: permsOf(u.role, await this.admin.rolePerms()) };
+  }
+
+  private builtinUser() {
+    return this.session({ login: this.cfg.user, name: "Administrator", role: "admin", departmentIds: [], employeeNo: null }, true);
   }
 
   /** Login va parolni tekshiradi. To'g'ri bo'lsa foydalanuvchini qaytaradi. */
@@ -68,13 +76,13 @@ export class Auth {
     if (this.cfg.password && safeEq(login, this.cfg.user) && safeEq(password, this.cfg.password)) return this.builtinUser();
     const u = (await this.admin.users()).find((x) => x.login === login && x.active);
     if (!u || !verifyPassword(password, u.passHash)) return null;
-    return { login: u.login, name: u.name, role: u.role, departmentIds: u.departmentIds ?? [], employeeNo: u.employeeNo ?? null, builtin: false };
+    return this.session(u, false);
   }
 
   private async byLogin(login: string): Promise<SessionUser | null> {
     if (this.cfg.password && login === this.cfg.user) return this.builtinUser();
     const u = (await this.admin.users()).find((x) => x.login === login && x.active);
-    return u ? { login: u.login, name: u.name, role: u.role, departmentIds: u.departmentIds ?? [], employeeNo: u.employeeNo ?? null, builtin: false } : null;
+    return u ? this.session(u, false) : null;
   }
 
   /** So'rovdagi cookie yoki Basic sarlavhasidan foydalanuvchini aniqlaydi. */
@@ -100,18 +108,28 @@ export class Auth {
 
 // --- Ruxsatlar ---
 
+const has = (p: Perm) => (u: SessionUser) => u.perms.has(p);
+
 export const can = {
   /** Hamma bo'limlarni ko'radi. */
-  seeAll: (u: SessionUser) => u.role === "admin" || u.role === "kadrlar" || u.role === "kuzatuvchi",
-  /** Bo'lim(lar) davomatini ko'radi (rahbar faqat o'zinikini). */
-  seeJournal: (u: SessionUser) => u.role !== "xodim",
-  devices: (u: SessionUser) => u.role === "admin" || u.role === "kadrlar" || u.role === "kuzatuvchi",
-  editPeople: (u: SessionUser) => u.role === "admin" || u.role === "kadrlar",
+  seeAll: has("hammabolim"),
+  /** Bosh sahifa va davomat jurnali (hammabolim bo'lmasa, faqat o'z bo'limlari). */
+  seeJournal: has("jurnal"),
+  reports: has("hisobot"),
+  export: has("eksport"),
+  seePeople: has("xodim.korish"),
+  editPeople: has("xodim.ozgartirish"),
+  shifts: has("smena"),
+  leaves: has("tatil"),
+  devices: has("qurilma.korish"),
+  editDevices: has("qurilma.ozgartirish"),
+  settings: has("sozlama"),
+  audit: has("audit"),
+  /** Foydalanuvchilar va ruxsatlar: faqat administrator roli (o'zgartirib bo'lmaydi). */
   users: (u: SessionUser) => u.role === "admin",
-  audit: (u: SessionUser) => u.role === "admin",
 };
 
-/** Rahbar uchun ko'rinadigan bo'limlar; boshqalar uchun null (cheklovsiz). */
+/** Hamma bo'limni ko'rmaydiganlar uchun ko'rinadigan bo'limlar; boshqalar uchun null (cheklovsiz). */
 export function scopeOf(u: SessionUser): Set<string> | null {
   return can.seeAll(u) ? null : new Set(u.departmentIds);
 }

@@ -36,6 +36,14 @@ export class Monitor {
     if (o.dailyReportMin != null && localMinutesOfDay(n) >= o.dailyReportMin) this.lastReportDate = localDate(n);
   }
 
+  /** Paneldagi sozlama o'zgarganda. Bugungi vaqt o'tib ketgan bo'lsa, bugun yuborilmaydi (darhol yuborib yubormasin). */
+  setDailyReportMin(min: number | null) {
+    if (min === this.o.dailyReportMin) return;
+    this.o.dailyReportMin = min;
+    const n = this.now();
+    if (min != null && localMinutesOfDay(n) >= min) this.lastReportDate = localDate(n);
+  }
+
   private where(d: DeviceRow) {
     return `${d.name}${d.location ? ` (${d.location})` : ""}, ${d.host}`;
   }

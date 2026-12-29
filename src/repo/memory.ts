@@ -18,6 +18,9 @@ export class MemoryRepo implements Repo {
   async close() {}
 
   async syncDevices(cfgs: DeviceConfig[]) {
+    // Ro'yxatdan olib tashlangan qurilma o'chirilmaydi, faqat nazoratdan chiqariladi (SQLite va PostgreSQL kabi).
+    const codes = new Set(cfgs.map((c) => c.code));
+    for (const d of this.devices) if (!codes.has(d.code)) d.enabled = false;
     for (const c of cfgs) {
       let d = this.devices.find((x) => x.code === c.code);
       if (!d) {
