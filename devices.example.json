@@ -1,0 +1,35 @@
+[
+  {
+    "code": "FT-KPP-KIRISH",
+    "name": "Asosiy KPP kirish",
+    "location": "Bosh bino, 1-qavat",
+    "adapter": "hikvision",
+    "host": "192.0.2.51",
+    "port": 80,
+    "username": "monitor",
+    "password": "TERMINALDAGI_PAROL",
+    "direction": "IN"
+  },
+  {
+    "code": "FT-KPP-CHIQISH",
+    "name": "Asosiy KPP chiqish",
+    "location": "Bosh bino, 1-qavat",
+    "adapter": "hikvision",
+    "host": "192.0.2.52",
+    "username": "monitor",
+    "password": "TERMINALDAGI_PAROL",
+    "direction": "OUT"
+  },
+  {
+    "code": "FT-YOTOQXONA-1",
+    "name": "1-yotoqxona",
+    "location": "Yotoqxona kirishi",
+    "adapter": "hikvision",
+    "host": "192.0.2.61",
+    "username": "monitor",
+    "password": "TERMINALDAGI_PAROL",
+    "direction": "BOTH",
+    "inReaderNo": 1,
+    "attendance": false
+  }
+]

@@ -1,0 +1,34 @@
+# Mustaqil ishga tushirish: o'z bazasi bilan.
+#   cp .env.example .env && cp devices.example.json devices.json   (keyin ikkalasini to'ldiring)
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: faceid
+      POSTGRES_USER: faceid
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD .env da bo'lishi kerak}
+    volumes:
+      - faceid-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faceid -d faceid"]
+      interval: 10s
+      retries: 10
+
+  faceid:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://faceid:${DB_PASSWORD}@db:5432/faceid
+      DEVICES_FILE: /config/devices.json
+    volumes:
+      - ./devices.json:/config/devices.json:ro
+    ports:
+      - "8090:8090"
+
+volumes:
+  faceid-db:
