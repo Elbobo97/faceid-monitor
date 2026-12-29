@@ -8,6 +8,7 @@ import { effectiveSettings } from "../admin/settings.ts";
 import { DEFAULT_SHIFT_ID, hashPassword, newId } from "../admin/store.ts";
 import { makeAdapters } from "../build.ts";
 import { TelegramNotifier } from "../notify.ts";
+import { botLinks, newBotCode, saveBotLinks } from "../telegram/bot.ts";
 import type { Direction } from "../types.ts";
 import { ROLE_NAMES, type Role, type Shift, type User } from "../admin/types.ts";
 import { parseHHMM } from "../time.ts";
@@ -350,6 +351,32 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
       if ((cur.dailyReportTime ?? null) !== next.dailyReportTime) changes.push(`kunlik hisobot: ${next.dailyReportTime === "" ? "yuborilmaydi" : next.dailyReportTime ?? ".env dagisi"}`);
       await log("Sozlamalar o'zgardi", "tizim", changes.join("; ") || "o'zgarish yo'q");
       return back("/sozlamalar", true, "Saqlandi");
+    }
+
+    case "/telegram/kod": {
+      const emp = f.get("xodim");
+      if (emp) {
+        need(can.editPeople(c.user));
+        const p = (await a.people()).find((x) => x.employeeNo === emp);
+        if (!p) return back("/xodimlar", false, "Xodim topilmadi");
+        const code = await newBotCode(a, { employeeNo: p.employeeNo, name: p.name });
+        await log("Telegram ulash kodi berildi", `${p.name} (${p.employeeNo})`);
+        return back(`/xodim?id=${encodeURIComponent(emp)}`, true, `Telegram kodi: ${code.code} (24 soat amal qiladi, bir marta). Xodim botga /start ${code.code} yuborsin.`);
+      }
+      const code = await newBotCode(a, { login: c.user.login, employeeNo: c.user.employeeNo, name: c.user.name });
+      await log("Telegram ulash kodi olindi", c.user.login);
+      return `/telegram?kod=${code.code}`;
+    }
+
+    case "/telegram/uzish": {
+      const chat = Number(f.get("chat"));
+      const links = await botLinks(a);
+      const l = links.find((x) => x.chatId === chat);
+      if (!l) return back("/telegram", false, "Topilmadi");
+      need(l.login === c.user.login || can.settings(c.user));
+      await saveBotLinks(a, links.filter((x) => x !== l));
+      await log("Telegram uzildi", l.name, `chat ${chat}`);
+      return back(f.get("qayt") === "sozlama" ? "/sozlamalar" : "/telegram", true, `${l.name}: bot uzildi`);
     }
   }
   throw new Forbidden();

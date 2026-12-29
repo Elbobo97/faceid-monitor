@@ -10,10 +10,11 @@ import {
   type DayJournal, type DayStatus, type JournalRow,
 } from "../journal.ts";
 import type { Repo } from "../repo/types.ts";
+import { botLinks } from "../telegram/bot.ts";
 import { humanDuration, localDate, localDayRange, localTime } from "../time.ts";
 import type { DeviceRow, EventRow } from "../types.ts";
 import { can, scopeOf, type SessionUser } from "./auth.ts";
-import { esc, legend, page, statusCell, trendChart } from "./html.ts";
+import { arrivalChart, donutChart, esc, kpi, legend, page, statusCell, trendChart } from "./html.ts";
 
 export interface WebOptions {
   port: number;
@@ -158,28 +159,46 @@ export async function dashboardPage(c: Ctx): Promise<string> {
   if (noDept) attention.push(`<li><b>${noDept}</b> xodimga bo'lim biriktirilmagan <a href="/xodimlar?bolimsiz=1">xodimlar</a></li>`);
 
   const rating = deptRating(journal);
+  const rateCls = (r: number) => (r >= 90 ? "rate-hi" : r >= 75 ? "rate-mid" : "rate-lo");
   const ratingRows = rating.slice(0, 10).map((r) => `<tr><td>${esc(r.department)}</td><td class="num">${r.people}</td>
-    <td style="width:30%"><div class="st"><div class="bar" style="flex:1"><i style="width:${r.rate}%"></i></div><span class="num">${r.rate}%</span></div></td>
-    <td class="num">${r.absent}</td><td class="num">${r.lateCount}${r.avgLateMin ? ` <span class="small mut">o'rt. ${r.avgLateMin} daq</span>` : ""}</td></tr>`).join("");
+    <td style="width:32%"><div class="st"><div class="bar ${rateCls(r.rate)}" style="flex:1"><i style="width:${r.rate}%"></i></div><span class="num">${r.rate}%</span></div></td>
+    <td class="num ${r.absent ? "bad" : ""}">${r.absent}</td><td class="num ${r.lateCount ? "warn" : ""}">${r.lateCount}${r.avgLateMin ? ` <span class="small mut">o'rt. ${r.avgLateMin} daq</span>` : ""}</td></tr>`).join("");
+
+  // Bugungi holatlar halqasi va kelish vaqtlari.
+  const expected = k.jami - k.TATIL - k.DAM;
+  const donut = donutChart((["TOLIQ", "ISHDA", "KECH", "ERTA", "TOLIQMAS", "CHIQISH_YOQ", "HALI_KELMADI", "KELMADI", "TATIL", "DAM"] as DayStatus[])
+    .map((st) => ({ status: st, n: k[st] })), `${pct(k.kelgan, expected)}%`, `keldi · ${k.kelgan}/${expected}`);
+  const base = (await c.admin.shifts())[0];
+  const [d0] = localDayRange(today);
+  const arrMin = (day: DayJournal | null, dayStart: Date) => (day?.rows ?? []).filter((r) => r.firstIn && r.workday).map((r) => Math.round((r.firstIn!.getTime() - dayStart.getTime()) / 60000));
+  const arrivals = arrivalChart(arrMin(t, d0), base.startMin, base.graceMin ?? c.o.lateGraceMin,
+    yesterday && !yesterday.dayOff && !yesterday.noData ? arrMin(yesterday, localDayRange(yesterday.date)[0]) : []);
 
   const trend = trendChart(journal.map((d) => ({ date: d.date, dayOff: d.dayOff || d.noData, parts: TREND_ORDER.map((s) => ({ status: s, n: d.counts[s] })) })));
+  const sel = selected ? `&bolim=${esc(selected)}` : "";
   return render(c, "Bosh sahifa", "/", `
     <form class="f" method="get">${await deptSelect(c, selected)}
-      <select name="kun">${[7, 14, 30].map((n) => opt(String(n), `${n} kunlik trend`, n === days)).join("")}</select><button>Ko'rsatish</button></form>
-    ${t.dayOff ? `<p class="warn">Bugun dam olish kuni${t.holiday ? ` (${esc(t.holiday)})` : ""}.</p>` : ""}
-    <div class="cards">
-      <a class="card" href="${j("")}"><div class="n">${k.kelgan} <span class="small mut">/ ${k.jami}</span></div><div class="l">bugun keldi · ${pct(k.kelgan, k.jami)}%</div>
-        <div class="s"><span class="ok">vaqtida ${k.kelgan - k.kech}</span> · <span class="warn">kech ${k.kech}</span></div></a>
-      <a class="card" href="${j("HALI_KELMADI")}"><div class="n">${k.HALI_KELMADI + k.KELMADI}</div><div class="l">hali kelmadi</div>
-        <div class="s mut">ta'tilda ${k.TATIL}</div></a>
-      <a class="card" href="${j("ERTA")}"><div class="n">${left}</div><div class="l">ketdi</div><div class="s"><span class="warn">erta ketdi ${k.erta}</span></div></a>
-      <div class="card"><div class="n">${k.ichkarida}</div><div class="l">hozir ichkarida (taxminan)</div></div>
-      ${showDev ? `<a class="card" href="/qurilmalar"><div class="n ${offline.length ? "bad" : "ok"}">${devices.length - offline.length} <span class="small mut">/ ${devices.length}</span></div><div class="l">terminal ishlayapti</div></a>` : ""}
+      <select name="kun">${[7, 14, 30].map((n) => opt(String(n), `${n} kunlik trend`, n === days)).join("")}</select><button>Ko'rsatish</button>
+      <span class="small mut" style="margin-left:auto">${esc(today)} · sahifa har daqiqada yangilanadi</span></form>
+    ${t.dayOff ? `<div class="notice">Bugun dam olish kuni${t.holiday ? ` (${esc(t.holiday)})` : ""}.</div>` : ""}
+    <div class="kpis">
+      ${kpi({ tone: "ok", icon: "keldi", n: k.kelgan, of: expected, label: "bugun keldi", meter: pct(k.kelgan, expected), href: j(""),
+        sub: `<span class="ok">vaqtida ${k.kelgan - k.kech}</span><span class="warn">kech ${k.kech}</span>` })}
+      ${kpi({ tone: "late", icon: "kech", n: k.kech, label: "kech keldi", href: j("KECH"), sub: `<span class="mut">ruxsat ${base.graceMin ?? c.o.lateGraceMin} daq</span>` })}
+      ${kpi({ tone: "abs", icon: "yoq", n: k.HALI_KELMADI + k.KELMADI, label: "hali kelmadi", href: j("HALI_KELMADI"), sub: `<span class="mut">ta'tilda ${k.TATIL}</span>` })}
+      ${kpi({ tone: "info", icon: "ichkari", n: k.ichkarida, label: "hozir ichkarida", sub: `<span class="mut">ketdi ${left}</span><span class="warn">erta ${k.erta}</span>` })}
+      ${showDev ? kpi({ tone: offline.length ? "abs" : "teal", icon: "terminal", n: devices.length - offline.length, of: devices.length, label: "terminal ishlayapti", href: "/qurilmalar",
+        sub: offline.length ? `<span class="bad">${offline.length} ta o'chiq</span>` : `<span class="ok">hammasi tarmoqda</span>` }) : ""}
     </div>
-    <div class="box"><h2>E'tibor kerak</h2>${attention.length ? `<ul style="margin:0;padding-left:18px">${attention.join("")}</ul>` : `<p class="mut" style="margin:0">Hozircha hammasi joyida.</p>`}</div>
-    <div class="box"><h2>Davomat trendi · ${days} kun</h2>${trend}${legend(["TOLIQ", "KECH", "ERTA", "CHIQISH_YOQ", "TATIL", "KELMADI"])}
+    <div class="dash">
+      <div class="box"><h2>Bugungi holat</h2>${donut}</div>
+      <div class="box"><h2>Kelish vaqtlari <span class="sub">15 daqiqalik oraliqlar${yesterday && !yesterday.dayOff ? ", och rang: kecha" : ""}</span></h2>${arrivals}
+        <div class="legend"><span class="st"><span class="dot" style="background:var(--s-ok)"></span>vaqtida</span><span class="st"><span class="dot" style="background:var(--s-late)"></span>kechikib</span></div></div>
+    </div>
+    <div class="box"><h2>E'tibor kerak</h2>${attention.length ? `<ul style="margin:0;padding-left:18px;line-height:1.9">${attention.join("")}</ul>` : `<p class="ok" style="margin:0">Hozircha hammasi joyida.</p>`}</div>
+    <div class="box"><h2>Davomat trendi <span class="sub">${days} kun</span></h2>${trend}${legend(["TOLIQ", "KECH", "ERTA", "CHIQISH_YOQ", "TATIL", "KELMADI"])}
       <p class="small mut" style="margin:6px 0 0">Kulrang fon: dam olish, bayram yoki ma'lumot yo'q kun. Ustun ustiga sichqonchani olib borsangiz soni chiqadi.</p></div>
-    <h2>Bo'limlar reytingi · ${days} kun <span class="small mut">eng past davomat tepada</span></h2>
+    <h2>Bo'limlar reytingi <span class="small mut">${days} kun · eng past davomat tepada · <a href="/hisobotlar?dan=${shiftDate(today, -(days - 1))}&gacha=${today}${sel}">batafsil</a></span></h2>
     <table><thead><tr><th>Bo'lim</th><th>Xodim</th><th>Davomat</th><th>Kelmagan kunlar</th><th>Kechikishlar</th></tr></thead>
     <tbody>${ratingRows || `<tr><td colspan="5" class="mut">Ma'lumot yo'q</td></tr>`}</tbody></table>
     ${showDev ? `<h2>Terminallar</h2>${devicesTable(devices, c.now, false)}` : ""}`, 60);
@@ -268,7 +287,7 @@ export async function reportsPage(c: Ctx): Promise<string> {
     <td class="num ${t.absent ? "bad" : ""}">${t.absent}</td><td class="num ${t.lateCount ? "warn" : ""}">${t.lateCount}${t.lateMin ? ` <span class="small mut">${humanDuration(t.lateMin * 60000)}</span>` : ""}</td>
     <td class="num">${t.earlyCount}</td><td class="num">${t.noExit}</td><td class="num">${t.leave}</td><td class="num">${hours(t.workedMs)}</td></tr>`).join("");
   const rrows = rating.map((r) => `<tr><td>${esc(r.department)}</td><td class="num">${r.people}</td>
-    <td style="width:30%"><div class="st"><div class="bar" style="flex:1"><i style="width:${r.rate}%"></i></div><span class="num">${r.rate}%</span></div></td>
+    <td style="width:30%"><div class="st"><div class="bar ${r.rate >= 90 ? "rate-hi" : r.rate >= 75 ? "rate-mid" : "rate-lo"}" style="flex:1"><i style="width:${r.rate}%"></i></div><span class="num">${r.rate}%</span></div></td>
     <td class="num">${r.absent}</td><td class="num">${r.lateCount}</td><td class="num">${r.avgLateMin ? r.avgLateMin + " daq" : "—"}</td></tr>`).join("");
   return render(c, "Hisobotlar", "/hisobotlar", `
     <form class="f" method="get"><label>Dan <input type="date" name="dan" value="${from}"></label><label>Gacha <input type="date" name="gacha" value="${to}"></label>
@@ -450,6 +469,11 @@ export async function personEditPage(c: Ctx): Promise<string | null> {
       <label><span><input type="checkbox" name="yuritilmaydi" value="1" ${p.noTracking ? "checked" : ""}> davomati yuritilmaydi</span></label>
       <label><span><input type="checkbox" name="boshagan" value="1" ${p.dismissed ? "checked" : ""}> ishdan bo'shagan</span></label>
       <div><button>Saqlash</button> <a class="btn ghost" href="/xodimlar">Orqaga</a></div></form>
+    <div class="box"><h2>Telegram bot</h2>${await (async () => {
+      const l = (await botLinks(c.admin)).filter((x) => x.employeeNo === p.employeeNo);
+      return `${l.length ? `<p class="small" style="margin-top:0">Ulangan: ${l.map((x) => `${esc(x.name)}${x.notify ? " · kirdi-chiqdi xabari yoqilgan" : ""}`).join(", ")}</p>` : `<p class="small mut" style="margin-top:0">Ulanmagan. Kod oling va xodimga bering: u botga kodni yuborsa, o'z davomatini /men buyrug'i bilan ko'radi va kirib-chiqqanda xabar oladi.</p>`}
+      <form method="post" action="/telegram/kod" style="margin:0"><input type="hidden" name="xodim" value="${esc(p.employeeNo)}"><button class="ghost">Telegram ulash kodi olish</button></form>`;
+    })()}</div>
     <h2>Ta'til va kasalliklar</h2>
     <table><thead><tr><th>Turi</th><th>Oraliq</th><th>Izoh</th></tr></thead><tbody>${leaves.map((l) => `<tr><td>${esc(types.get(l.typeId) ?? l.typeId)}</td><td class="num">${l.from} — ${l.to}</td><td>${esc(l.note ?? "")}</td></tr>`).join("") || `<tr><td colspan="3" class="mut">Yozuv yo'q</td></tr>`}</tbody></table>
     <p>${can.leaves(c.user) ? `<a href="/tatillar?xodim=${encodeURIComponent(p.employeeNo)}">Ta'til yoki kasallik qo'shish</a> · ` : ""}<a href="/davomat?q=${encodeURIComponent(p.employeeNo)}">Bugungi davomat</a></p>`);
@@ -641,6 +665,45 @@ export async function settingsPage(c: Ctx): Promise<string> {
       </div>
       <p class="small mut">Telegram'ga terminal o'chdi/tiklandi xabarlari va kunlik hisobot boradi. Token bazada shifrlangan holda saqlanadi. O'zgarish darhol kuchga kiradi, qayta ishga tushirish kerak emas.</p>
       <div class="f" style="margin:0"><button>Saqlash</button><button class="ghost" name="amal" value="sinov" formnovalidate>Sinov xabarini yuborish</button></div></form>
+    ${await botBox(c)}
+    ${can.users(c.user) ? `<div class="box"><h2>Zaxira nusxa</h2><p class="small mut" style="margin-top:0">Butun baza (xodimlar, o'tishlar, sozlamalar, foydalanuvchilar) bitta faylga yuklanadi. Uni xavfsiz joyda saqlang: ichida shaxsiy ma'lumotlar bor.
+      Terminal parollari shifrlangan; ularni qayta tiklash uchun .env dagi SECRET_KEY yoki secret.key fayli ham kerak.</p><a class="btn ghost" href="/zaxira">Zaxira nusxani yuklab olish</a></div>` : ""}
     <div class="box"><h2>Faqat .env faylida</h2><p class="small mut" style="margin:0">Ma'lumotlar bazasi, panel porti, <b>${esc(c.o.user)}</b> foydalanuvchisining paroli, terminallarni tekshirish oralig'i va asosiy ish vaqti (WORK_START, WORK_END, WORK_DAYS) .env faylida qoladi: ular o'zgarsa tizimni qayta ishga tushirish kerak. Asosiy smenani Smenalar sahifasida ham tahrirlash mumkin.</p></div>`);
 }
 
+// ---------- Telegram bot ----------
+
+async function botUsername(c: Ctx): Promise<string | null> {
+  return (await c.repo.getDoc<{ username: string }>("botInfo"))?.username ?? null;
+}
+
+async function botBox(c: Ctx): Promise<string> {
+  const [links, uname, eff] = await Promise.all([botLinks(c.admin), botUsername(c), effectiveSettings(c.admin, c.env)]);
+  const rows = links.map((l) => `<tr><td>${esc(l.name)}</td><td class="small">${l.login ? `panel: ${esc(l.login)}` : ""}${l.employeeNo ? ` xodim ID ${esc(l.employeeNo)}` : ""}</td>
+    <td class="small">${l.notify ? "kirdi-chiqdi xabari" : "—"}</td><td class="num small">${esc(l.linkedAt.slice(0, 10))}</td>
+    <td><form method="post" action="/telegram/uzish" style="margin:0"><input type="hidden" name="chat" value="${l.chatId}"><input type="hidden" name="qayt" value="sozlama"><button class="danger">Uzish</button></form></td></tr>`).join("");
+  return `<div class="box"><h2>Telegram bot: xodimlar va rahbarlar uchun</h2>
+    <p class="small mut" style="margin-top:0">${eff.telegramToken ? uname ? `Bot: <b>@${esc(uname)}</b>.` : "Bot tokeni kiritilgan, kuzatuvchi ishga tushgach bot nomi shu yerda chiqadi." : "Avval yuqorida bot tokenini kiriting."}
+    Har bir odam panelda bir martalik kod oladi (rahbarlar o'zi uchun: menyu → Telegram'ni ulash; xodimlar uchun: xodim kartasi → Telegram ulash kodi) va botga yuboradi.
+    Xodim /men va /oy bilan o'z davomatini ko'radi va kirib-chiqqanda xabar oladi. Davomatni ko'rish ruxsati borlar /bugun, /kelmadi, /kech, /ichkarida bilan ro'yxat oladi (faqat o'z bo'limlari).</p>
+    <table><thead><tr><th>Kim</th><th>Bog'langan</th><th>Xabarlar</th><th>Ulangan</th><th></th></tr></thead><tbody>${rows || `<tr><td colspan="5" class="mut">Hali hech kim ulanmagan</td></tr>`}</tbody></table></div>`;
+}
+
+export async function telegramPage(c: Ctx): Promise<string> {
+  const [links, uname] = await Promise.all([botLinks(c.admin), botUsername(c)]);
+  const mine = links.filter((l) => l.login === c.user.login);
+  const code = /^\d{6}$/.test(c.q.get("kod") ?? "") ? c.q.get("kod")! : null;
+  const deep = uname && code ? `https://t.me/${uname}?start=${code}` : null;
+  return render(c, "Telegram'ni ulash", "/telegram", `
+    ${code ? `<div class="box"><h2>Kodingiz: <span style="font-size:28px;letter-spacing:.12em">${code}</span></h2>
+      <p style="margin:0">${deep ? `Telefonda shu havolani oching: <a href="${esc(deep)}">${esc(deep)}</a><br>yoki ` : ""}Telegram'da ${uname ? `<b>@${esc(uname)}</b>` : "botingizni"} oching va <b>/start ${code}</b> yuboring. Kod 24 soat amal qiladi va bir marta ishlatiladi.</p></div>` : ""}
+    <div class="box"><h2>Bot orqali nima olasiz</h2><ul style="margin:0;padding-left:18px">
+      ${c.user.employeeNo ? `<li>/men, /oy: o'z davomatingiz; /xabarlar: kirib-chiqqaningizda xabar</li>` : ""}
+      ${can.seeJournal(c.user) ? `<li>/bugun, /kelmadi, /kech, /ichkarida: ${can.seeAll(c.user) ? "hamma bo'limlar" : "o'z bo'limlaringiz"} bo'yicha ro'yxat</li>` : ""}
+      <li>/uzish: botni uzish</li></ul>
+      ${uname ? "" : `<p class="small warn">Bot hali sozlanmagan: administrator Sozlamalar sahifasida bot tokenini kiritishi kerak.</p>`}
+      <form method="post" action="/telegram/kod" style="margin:12px 0 0"><button>${code ? "Yangi kod olish" : "Ulash kodini olish"}</button></form></div>
+    <h2>Ulangan chatlarim</h2>
+    <table><thead><tr><th>Ism</th><th>Ulangan</th><th>Xabarlar</th><th></th></tr></thead><tbody>${mine.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${esc(l.linkedAt.slice(0, 10))}</td><td>${l.notify ? "yoqilgan" : "—"}</td>
+      <td><form method="post" action="/telegram/uzish" style="margin:0"><input type="hidden" name="chat" value="${l.chatId}"><button class="danger">Uzish</button></form></td></tr>`).join("") || `<tr><td colspan="4" class="mut">Ulanmagan</td></tr>`}</tbody></table>`);
+}

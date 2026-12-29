@@ -10,6 +10,7 @@ import { SettingsNotifier } from "./admin/settings.ts";
 import { Admin, hashPassword } from "./admin/store.ts";
 import { shiftDate } from "./journal.ts";
 import { Monitor } from "./monitor.ts";
+import { TelegramBot } from "./telegram/bot.ts";
 import { MemoryRepo } from "./repo/memory.ts";
 import { localDate, localDayRange, weekday } from "./time.ts";
 import type { DeviceConfig, PersonInfo } from "./types.ts";
@@ -107,16 +108,26 @@ for (let back = 20; back >= 0; back--) {
 for (const a of [kin, kout, hov]) a.events = a.events.filter((e) => e.time <= now);
 yot.push({ time: new Date(now.getTime() - 3 * 3600_000), major: 5, minor: 0x4b, employeeNo: "1008", name: "Abdullayeva Shahnoza", readerNo: 2 });
 
-// Demo xotirada ishlaydi. Faqat Sozlamalar (Telegram) qayta ishga tushganda ham saqlansin: data/demo-sozlamalar.json
+// Demo xotirada ishlaydi. Faqat Sozlamalar va Telegram bog'lanishlari qayta ishga tushganda ham saqlansin: data/demo-sozlamalar.json
 const SETTINGS_FILE = "./data/demo-sozlamalar.json";
+const PERSIST = ["settings", "botLinks", "botCodes", "botInfo"];
 class DemoRepo extends MemoryRepo {
   async putDoc(key: string, value: unknown) {
     await super.putDoc(key, value);
-    if (key === "settings") { mkdirSync("./data", { recursive: true }); writeFileSync(SETTINGS_FILE, JSON.stringify(value), { mode: 0o600 }); }
+    if (PERSIST.includes(key)) {
+      mkdirSync("./data", { recursive: true });
+      const all = existsSync(SETTINGS_FILE) ? JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) : {};
+      writeFileSync(SETTINGS_FILE, JSON.stringify({ ...all, [key]: value }), { mode: 0o600 });
+    }
   }
 }
 const repo = new DemoRepo();
-if (existsSync(SETTINGS_FILE)) await repo.putDoc("settings", JSON.parse(readFileSync(SETTINGS_FILE, "utf8")));
+if (existsSync(SETTINGS_FILE)) {
+  const saved = JSON.parse(readFileSync(SETTINGS_FILE, "utf8"));
+  // Eski shakl: faqat sozlamalarning o'zi saqlangan.
+  const docs = PERSIST.some((k) => k in saved) ? saved : { settings: saved };
+  for (const [k, v] of Object.entries(docs)) await repo.putDoc(k, v);
+}
 await repo.syncDevices(cfgs);
 const grace = 10;
 const workDays = new Set([1, 2, 3, 4, 5, 6]);
@@ -154,7 +165,10 @@ await monitor.syncPersonsIfDue(true);
 yot.online = false;
 setTimeout(() => { yot.online = true; }, 120_000);
 setInterval(() => monitor.checkStatusOnce().catch(console.error), 10_000);
-setInterval(() => monitor.pullEventsOnce().catch(console.error), 20_000);
+// Sozlamalarda bot tokeni bo'lsa, demo ma'lumotlari bilan bot ham ishlaydi.
+const bot = new TelegramBot({ repo, admin, env: { orgName: "", telegramChatIds: [], dailyReportMin: null }, builtinLogin: "admin" });
+void bot.run().catch(console.error);
+setInterval(() => monitor.pullEventsOnce().then(() => bot.notifyPasses()).catch(console.error), 20_000);
 
 createWebServer(repo, {
   port, orgName: process.env.ORG_NAME ?? "Namuna tashkilot", user: "admin", password: process.env.WEB_PASSWORD ?? "demo",

@@ -13,6 +13,7 @@ import { Admin } from "./admin/store.ts";
 import { makeAdapters, makeRepo } from "./build.ts";
 import { loadConfig } from "./config.ts";
 import { Monitor } from "./monitor.ts";
+import { dailyText, TelegramBot } from "./telegram/bot.ts";
 import { localDate, localTime } from "./time.ts";
 import { createWebServer } from "./web/server.ts";
 
@@ -30,11 +31,14 @@ const env: EnvSettings = { orgName: cfg.orgName, telegramToken: cfg.telegramToke
 const loaded = await loadDeviceConfigs(admin, cfg.devicesFile);
 let devices = loaded.devices;
 if (loaded.imported) console.log(`${cfg.devicesFile} dagi ${devices.length} ta qurilma bazaga ko'chirildi. Endi qurilmalar paneldagi "Qurilmalar" sahifasida boshqariladi.`);
-else if (!devices.length) console.warn(`Qurilma yo'q. Panelda "Qurilmalar" sahifasidan qo'shing yoki ${cfg.devicesFile} ni yozing (npm run setup).`);
+else if (!devices.length) console.log(`Qurilma yo'q: panelda "Qurilmalar" sahifasidan qo'shing.`);
 const adapters = makeAdapters(devices.filter((d) => d.enabled !== false));
 
 if (mode === "check") {
-  if (!devices.length) { await repo.close(); process.exit(1); }
+  if (!devices.length) {
+    console.error(`Tekshiradigan qurilma yo'q. Panelda "Qurilmalar" sahifasida qo'shing yoki ${cfg.devicesFile} ni yozing (npm run setup).`);
+    await repo.close(); process.exit(1);
+  }
   for (const d of devices) {
     const a = adapters.get(d.code);
     if (!a) continue;
@@ -56,7 +60,11 @@ if (mode === "check") {
 await repo.syncDevices(devices);
 
 if (mode === "all" || mode === "worker") {
-  const monitor = new Monitor(repo, adapters, new SettingsNotifier(admin, env), cfg);
+  const monitor = new Monitor(repo, adapters, new SettingsNotifier(admin, env),
+    { ...cfg, summary: (date) => dailyText(repo, admin, date, new Date()) });
+  // Telegram bot: xodimlar va rahbarlar davomatni bot orqali oladi (token Sozlamalarda yoki .env da).
+  const bot = new TelegramBot({ repo, admin, env, builtinLogin: cfg.webUser });
+  void bot.run().catch((e) => console.error("[bot]", e));
   // Paneldan qurilma qo'shilsa yoki o'zgartirilsa, kuzatuvchi keyingi aylanishda yangi ro'yxat bilan ishlaydi.
   let devicesKey = JSON.stringify(await admin.storedDevices());
   const reload = async () => {
@@ -81,7 +89,7 @@ if (mode === "all" || mode === "worker") {
   };
   const eventsTick = async () => {
     if (busyE) return; busyE = true;
-    try { await monitor.pullEventsOnce(); await monitor.syncPersonsIfDue(); }
+    try { await monitor.pullEventsOnce(); await bot.notifyPasses(); await monitor.syncPersonsIfDue(); }
     catch (e) { console.error("[hodisalar]", e); } finally { busyE = false; }
   };
   await statusTick();
@@ -92,7 +100,7 @@ if (mode === "all" || mode === "worker") {
 }
 
 if (mode === "all" || mode === "web") {
-  if (!cfg.webPassword) console.warn("WEB_PASSWORD bo'sh: .env dagi admin kira olmaydi. .env da parol qo'ying.");
+  if (!cfg.webPassword) console.log("WEB_PASSWORD bo'sh: .env dagi zaxira administrator o'chiq, panelga foydalanuvchilar hisobi bilan kiriladi.");
   createWebServer(repo, { port: cfg.webPort, orgName: cfg.orgName, user: cfg.webUser, password: cfg.webPassword,
     workStartMin: cfg.workStartMin, workEndMin: cfg.workEndMin, workDays: cfg.workDays, lateGraceMin: cfg.lateGraceMin, env })
     .listen(cfg.webPort, () => console.log(`Veb panel: http://0.0.0.0:${cfg.webPort}/`));

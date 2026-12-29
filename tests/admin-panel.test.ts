@@ -127,3 +127,37 @@ test("Tugma bosilganda formadagi yashirin amal emas, tugmaning amali bajariladi"
     assert.equal((await p.admin.users()).find((u) => u.login === "u1")?.active, false, "faolsizlantirish ishlaydi");
   } finally { p.srv.close(); }
 });
+
+test("O'rnatish ustasi: sozlanmagan tizim ustaga yo'naltiradi, kod/localhost, keyin yopiladi; zaxira nusxa", async () => {
+  const { SqliteRepo } = await import("../src/repo/sqlite.ts");
+  const dir = mkdtempSync(join(tmpdir(), "fid-w-"));
+  const repo = new SqliteRepo(join(dir, "db.sqlite")); await repo.init();
+  const srv = createWebServer(repo, { port: 0, user: "admin", password: "", workStartMin: 540, lateGraceMin: 10 });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(srv.address() as any).port}`;
+  const form = (o: Record<string, string | string[]>) => { const f = new URLSearchParams(); for (const [k, v] of Object.entries(o)) for (const x of [v].flat()) f.append(k, x); return f; };
+  try {
+    assert.equal((await fetch(base + "/davomat", { redirect: "manual" })).headers.get("location"), "/ornatish");
+    const pg = await (await fetch(base + "/ornatish")).text();
+    assert.match(pg, /Tizimni o'rnatish/); assert.doesNotMatch(pg, /O'rnatish kodi/, "shu kompyuterdan kod so'ralmaydi");
+    const good = { nom: "5-poliklinika", tur: "tibbiyot", boshi: "08:00", oxiri: "17:00", shanba: "13:00", dam: ["7"], bolimlar: "Qabulxona\nLaboratoriya\nKafedra: ...",
+      ism: "Bosh admin", login: "boss", parol: "uzun-parol-1", parol2: "uzun-parol-1" };
+    const bad = await fetch(base + "/ornatish", { method: "POST", redirect: "manual", body: form({ ...good, parol2: "boshqa" }) });
+    assert.equal(bad.status, 400); assert.match(await bad.text(), /bir xil emas/);
+    const ok = await fetch(base + "/ornatish", { method: "POST", redirect: "manual", body: form(good) });
+    assert.equal(ok.status, 303); assert.match(ok.headers.get("location") ?? "", /^\/qurilma/);
+    const cookie = ok.headers.get("set-cookie")!.split(";")[0];
+    assert.equal((await fetch(base + "/ornatish", { redirect: "manual" })).headers.get("location"), "/", "ikkinchi marta ochilmaydi");
+    const admin = new Admin(repo, defaults);
+    assert.deepEqual((await admin.departments()).map((d) => d.name), ["Laboratoriya", "Qabulxona"], "namuna qatori ('...') qo'shilmaydi");
+    const [base0] = await admin.shifts();
+    assert.deepEqual([base0.startMin, base0.endMin, base0.saturdayEndMin, base0.daysOff], [480, 1020, 780, [7]]);
+    assert.equal((await effectiveSettings(admin, { orgName: "", telegramChatIds: [], dailyReportMin: null })).orgName, "5-poliklinika");
+    const home = await fetch(base + "/", { headers: { cookie } });
+    assert.equal(home.status, 200); assert.match(await home.text(), /5-poliklinika/);
+    const z = await fetch(base + "/zaxira", { headers: { cookie } });
+    assert.equal(z.status, 200);
+    const bytes = Buffer.from(await z.arrayBuffer());
+    assert.equal(bytes.subarray(0, 15).toString(), "SQLite format 3", "zaxira haqiqiy SQLite fayli");
+  } finally { srv.close(); await repo.close(); }
+});

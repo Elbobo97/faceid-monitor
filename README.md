@@ -35,16 +35,33 @@ Face ID terminallar (Hikvision, ISAPI, port 80)
 3. **Vaqtni to'g'rilang.** Terminal soati noto'g'ri bo'lsa, davomat ham noto'g'ri chiqadi. NTP yoki qo'lda Toshkent vaqti (UTC+05:00) qo'ying.
 4. **Yo'nalishni belgilang.** Har bir terminal kirish (`IN`), chiqish (`OUT`) yoki ikkalasi (`BOTH`) ekanini yozing. `BOTH` da odatda 1-o'quvchi kirish, 2-o'quvchi chiqish bo'ladi (`inReaderNo`). Terminalda davomat rejimi (Check In / Check Out) yoqilgan bo'lsa, tizim yo'nalishni undan oladi.
 
+## Yangi tashkilotga o'rnatish: qisqacha
+
+1. Terminallarda alohida `monitor` foydalanuvchisini oching (yuqoridagi bo'lim).
+2. Loyiha papkasini tizim turadigan kompyuterga ko'chiring va **`ORNATISH.bat`** ni oching.
+3. Brauzerda **o'rnatish ustasi** ochiladi: tashkilot nomi, turi (idora, o'quv yurti, ishlab chiqarish, tibbiyot), ish vaqti, dam olish kunlari, bo'limlar va administrator hisobi.
+4. **Qurilmalar** sahifasida terminallarni qo'shing va "Ulanishni tekshirish" ni bosing.
+5. Xodimlar terminallardan o'zi tushadi. **Xodimlar** sahifasida ularga bo'lim bering, **Foydalanuvchilar** sahifasida rahbarlarga hisob oching.
+6. Telegram kerak bo'lsa: **Sozlamalar** da bot tokenini kiriting (quyida "Telegram bot").
+
+Konsolda savol-javob yoki fayl tahrirlash kerak emas. Tashkilot turi faqat boshlang'ich bo'limlar va ish vaqtini taklif qiladi, hammasini keyin panelda o'zgartirish mumkin.
+
 ## O'rnatish: Windows kompyuter
 
-Kerak: Node.js 22.13 yoki yangisi (https://nodejs.org, LTS) va o'rnatish paytida internet. Docker kerak emas.
+Kerak: Node.js 22.13 yoki yangisi va o'rnatish paytida internet. Docker kerak emas.
 
-1. Loyiha papkasini kompyuterga ko'chiring, masalan `C:\faceid-monitor`. Eski `.env`, `devices.json`, `data` va `node_modules` ni birga ko'chirmang.
-2. `windows\1-ornatish.bat` ni oching. U kerakli paketlarni o'rnatadi, tashkilot nomi, panel paroli, Telegram va terminallarni so'raydi, keyin ulanishni tekshiradi.
-3. `windows\2-ishga-tushirish.bat` bilan sinab ko'ring: `http://localhost:8090/`, login `admin`.
-4. Hammasi joyida bo'lsa, oynani yoping va `windows\3-avtostart-yoqish.bat` ni administrator sifatida oching. Tizim Windows yonganda o'zi ishga tushadi. Panel boshqa kompyuterlardan ham ochilishini xohlasangiz, 8090-portni ham ochib beradi.
+1. Loyiha papkasini kompyuterga ko'chiring, masalan `C:\faceid-monitor`. Boshqa joydan ko'chirsangiz, eski `.env`, `secret.key`, `data` va `node_modules` ni olmang.
+2. **`ORNATISH.bat`** ni oching. U:
+   - Node.js borligini tekshiradi (yo'q bo'lsa, winget orqali o'rnatishni taklif qiladi);
+   - kerakli paketlarni o'rnatadi;
+   - tasodifiy shifrlash kaliti bilan `.env` yaratadi;
+   - "Kompyuter yonganda o'zi ishga tushsinmi?" deb so'raydi (ha bo'lsa administrator ruxsati so'raladi);
+   - brauzerda `http://localhost:8090/ornatish` ni ochadi.
+3. O'rnatish ustasini to'ldiring, keyin Qurilmalar sahifasida terminallarni qo'shing.
 
-O'chirish: `windows\avtostart-ochirish.bat` (ma'lumotlar saqlanib qoladi). Kompyuter doim yoniq turishi va uyqu rejimiga o'tmasligi kerak.
+Boshqa kompyuterdan o'rnatish ustasini ochsangiz, 6 raqamli o'rnatish kodi so'raladi: u tizim ishga tushganda konsolda va `logs\faceid.log` faylida chiqadi.
+
+Avtostartni keyin yoqish yoki o'chirish: `windows\3-avtostart-yoqish.bat`, `windows\avtostart-ochirish.bat` (administrator sifatida; ma'lumotlar saqlanib qoladi). Kompyuter doim yoniq turishi va uyqu rejimiga o'tmasligi kerak. Eski usul (konsolda savol-javob): `windows\1-ornatish.bat`.
 
 ## O'rnatish: Linux yoki macOS, Docker'siz
 
@@ -56,6 +73,10 @@ npm start
 ```
 
 ## Zaxira nusxa va ko'chirish
+
+Administrator **Sozlamalar → Zaxira nusxani yuklab olish** tugmasi bilan butun bazani bitta faylga oladi (SQLite; PostgreSQL uchun `pg_dump`).
+
+Qo'lda ko'chirish:
 
 Avval tizimni to'xtating, keyin `data` papkasi, `.env` va `secret.key` (bo'lsa) ni nusxalang. Yangi kompyuterda shu fayllarni joyiga qo'yib ishga tushirsangiz, tarix saqlanib qoladi. Terminal parollari bazada shifrlangan, kalit esa `.env` dagi `SECRET_KEY` yoki `secret.key` faylida: kalitsiz nusxadan parollarni o'qib bo'lmaydi, uni yo'qotsangiz terminal parollarini panelda qayta kiritasiz. `.env` ni ochiq joyga qo'ymang.
 
@@ -100,6 +121,30 @@ Fayl maydonlari (paneldagi maydonlar ham shular):
 | `enabled` | yo'q | `false` bo'lsa terminal vaqtincha nazoratdan chiqariladi |
 
 Ro'yxatdan olib tashlangan terminal bazadan o'chirilmaydi, uning tarixi saqlanib qoladi.
+
+## Telegram bot
+
+Bot ikki ishni bajaradi:
+- **ogohlantirishlar:** terminal o'chdi yoki tiklandi, kunlik hisobot. Ular Sozlamalardagi chat(lar)ga, masalan IT guruhiga boradi;
+- **davomat:** har bir xodim va rahbar o'z chatida oladi.
+
+Sozlash:
+1. @BotFather da bot yarating va tokenni **Sozlamalar** ga kiriting. Bot faqat Telegram'ga o'zi so'rov yuboradi, tashqaridan port ochish kerak emas.
+2. Har bir odam bir martalik 6 raqamli kod bilan ulanadi:
+   - rahbar va boshqa panel foydalanuvchilari: o'ng yuqoridagi menyu → **Telegram'ni ulash**;
+   - xodimlar (panel hisobi yo'q): **xodim kartasi → Telegram ulash kodi** (kodni kadrlar bo'limi beradi).
+3. Kodni botga `/start 123456` ko'rinishida yuboradi. Kod 24 soat amal qiladi va bir marta ishlatiladi.
+
+| Buyruq | Kimga | Nima |
+|---|---|---|
+| `/men` | xodim | bugungi holat va oxirgi 7 kun |
+| `/oy` | xodim | shu oy: kelgan, kelmagan, kechikish, soat |
+| `/xabarlar` | xodim | har bir kirib-chiqishda "Kirdingiz 08:52" xabarini yoqish yoki o'chirish |
+| `/bugun` | davomatni ko'rish ruxsati borlar | bugungi umumiy holat |
+| `/kelmadi`, `/kech`, `/ichkarida` | shu | ro'yxatlar (bo'lim boshlig'iga faqat o'z bo'limi) |
+| `/uzish` | hamma | botni uzish |
+
+Bot ulanmagan chatga hech qanday ma'lumot bermaydi va guruhlarda buyruqlarga javob bermaydi. Ulangan chatlar ro'yxati va "Uzish" tugmasi Sozlamalar sahifasida.
 
 ## Tarmoq
 
@@ -189,6 +234,8 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 | `src/web/pages.ts`, `src/web/actions.ts` | Panel sahifalari va o'zgartiruvchi amallar |
 | `src/web/auth.ts` | Login, cookie, rollar va ruxsatlar |
 | `src/journal.ts` | Davomat jurnali: kun holatlari, smena, ta'til, bayram, tabel va reyting |
+| `src/telegram/bot.ts` | Telegram bot: kod bilan ulash, /men, /oy, /bugun ..., kirdi-chiqdi xabarlari |
+| `src/web/setup-wizard.ts`, `src/init.ts`, `ORNATISH.bat` | O'rnatish ustasi va Windows'da bir tugmali o'rnatish |
 | `src/admin/` | Bo'limlar, smenalar, ta'tillar, xodim kartalari, foydalanuvchilar, ruxsatlar, qurilmalar, sozlamalar, shifrlash |
 | `src/repo/sqlite.ts` | SQLite bazasi (odatiy) |
 | `src/repo/pg.ts`, `sql/schema.sql` | PostgreSQL jadvallari va so'rovlar |

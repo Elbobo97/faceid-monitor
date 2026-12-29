@@ -12,7 +12,8 @@
     "check": "tsx src/main.ts check",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "setup": "tsx src/setup.ts"
+    "setup": "tsx src/setup.ts",
+    "init": "tsx src/init.ts"
   },
   "dependencies": {
     "pg": "^8.13.1",

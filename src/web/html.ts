@@ -102,12 +102,37 @@ details>summary{cursor:pointer}
 .c-T{color:var(--s-leave);font-weight:700}.c-D{color:var(--mut)}.c-Q{color:var(--s-noexit);font-weight:700}
 .chart{width:100%;height:auto;display:block}.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin:8px 0 0}
 
+/* --- Rangli ko'rsatkichlar va dashboard --- */
+header.top::before{content:"";display:block;height:3px;background:linear-gradient(90deg,#2457c5,#4fb3a9 45%,#e0a21b 75%,#d1343a)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px;margin-bottom:20px}
+.kpi{--tone:var(--acc);position:relative;display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;
+  box-shadow:var(--shadow);color:inherit;text-decoration:none;overflow:hidden;transition:transform .15s,border-color .15s}
+.kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--tone)}
+a.kpi:hover{transform:translateY(-1px);border-color:var(--tone);color:inherit}
+.kpi .ic{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;color:var(--tone);background:color-mix(in srgb,var(--tone) 14%,transparent)}
+.kpi .ic svg{width:22px;height:22px}
+.kpi .n{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}.kpi .n small{font-size:14px;color:var(--mut);font-weight:500}
+.kpi .l{color:var(--mut);font-size:13px;margin-top:2px}.kpi .s{font-size:12.5px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.kpi .meter{height:6px;border-radius:3px;background:var(--soft);margin-top:8px;overflow:hidden}.kpi .meter i{display:block;height:100%;background:var(--tone);border-radius:3px}
+.t-ok{--tone:var(--s-ok)}.t-late{--tone:var(--s-late)}.t-abs{--tone:var(--s-abs)}.t-info{--tone:var(--acc)}.t-teal{--tone:#159a9c}.t-leave{--tone:var(--s-leave)}.t-early{--tone:var(--s-early)}
+.dash{display:grid;grid-template-columns:minmax(280px,1fr) minmax(320px,1.6fr);gap:18px;margin-bottom:2px}
+@media (max-width:900px){.dash{grid-template-columns:1fr}}
+.donut{display:flex;gap:20px;align-items:center;flex-wrap:wrap}.donut svg{width:170px;height:170px;flex:none}
+.donut ul{list-style:none;margin:0;padding:0;flex:1;min-width:150px}.donut li{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:13.5px}
+.donut li b{margin-left:auto;font-variant-numeric:tabular-nums}
+.rate-hi i{background:var(--s-ok)}.rate-mid i{background:var(--s-late)}.rate-lo i{background:var(--s-abs)}
+.box h2 .sub{font-size:12.5px;color:var(--mut);font-weight:400;margin-left:6px}
+
 /* --- Kirish --- */
-body.auth{min-height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 10% -10%,var(--acc-soft),transparent),var(--bg)}
+body.auth{min-height:100vh;display:grid;place-items:center;padding:28px 0;background:radial-gradient(1200px 600px at 10% -10%,var(--acc-soft),transparent),var(--bg)}
 .login{width:min(380px,92vw);background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(16,24,40,.12)}
-.login .brand{margin:0 0 20px}.login label{display:block;margin-bottom:12px;font-size:13px;color:var(--mut)}.login input{width:100%;margin-top:4px;height:40px}
+.login .brand{margin:0 0 20px}.login label{display:block;margin-bottom:12px;font-size:13px;color:var(--mut)}.login input:not([type=checkbox]){width:100%;margin-top:4px;height:40px}
+.login .f label,.login .grid2 label{margin-bottom:0}.login .f label{display:inline-flex;color:var(--tx)}.login .grid2{margin-bottom:4px}.login textarea{margin-top:4px}
 .login button{width:100%;height:40px;justify-content:center;margin-top:6px}
 `;
+
+/** Panel uslubi (o'rnatish ustasi ham ishlatadi). */
+export const PANEL_CSS = CSS;
 
 /** Holat rangi (grafik va belgilar uchun bitta joyda). */
 export const STATUS_COLOR: Record<DayStatus, string> = {
@@ -174,7 +199,7 @@ ${opts.refreshSec ? `<meta http-equiv="refresh" content="${opts.refreshSec}">` :
 <nav class="menu">${menuHtml(u, active)}
 ${u ? `<details class="dd me"><summary><span class="avatar">${esc(initials(u.name))}</span>${esc(u.name)}</summary><div class="pop">
   <div class="who"><b>${esc(u.name)}</b><div>${esc(ROLE_NAMES[u.role])} · ${esc(u.login)}</div></div>
-  ${u.employeeNo ? `<a href="/men">Mening davomatim</a>` : ""}
+  ${u.employeeNo ? `<a href="/men">Mening davomatim</a>` : ""}<a href="/telegram">Telegram'ni ulash</a>
   <form method="post" action="/chiqish" style="margin:0"><button>Chiqish</button></form></div></details>` : ""}</nav></div></header>
 <main>${opts.flash ? `<div class="notice ${opts.flash.ok ? "ok" : "bad"}">${esc(opts.flash.text)}</div>` : ""}<h1 class="title">${esc(title)}</h1>${body}</main>${MENU_JS}</body></html>`;
 }
@@ -217,3 +242,65 @@ export function trendChart(days: { date: string; dayOff: boolean; parts: { statu
 
 export const legend = (items: DayStatus[]) =>
   `<div class="legend">${items.map((s) => `<span class="st"><span class="dot" style="background:${STATUS_COLOR[s]}"></span>${esc(STATUS_NAMES[s])}</span>`).join("")}</div>`;
+
+// --- Dashboard yordamchilari ---
+
+const ICONS: Record<string, string> = {
+  keldi: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/>',
+  kech: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  yoq: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5m0-5-5 5"/>',
+  ketdi: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  ichkari: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
+  terminal: '<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="9" r="3"/><path d="M8 17h8"/>',
+  tatil: '<path d="M3 20h18"/><path d="M12 4a8 8 0 0 1 8 8H4a8 8 0 0 1 8-8Z"/><path d="M12 12v8"/>',
+};
+
+export interface Kpi { tone: string; icon: keyof typeof ICONS | string; n: string | number; of?: string | number; label: string; sub?: string; href?: string; meter?: number }
+
+export function kpi(k: Kpi): string {
+  const tag = k.href ? "a" : "div";
+  return `<${tag} class="kpi t-${k.tone}"${k.href ? ` href="${k.href}"` : ""}><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k.icon] ?? ""}</svg></span>
+    <div style="flex:1;min-width:0"><div class="n">${k.n}${k.of != null ? ` <small>/ ${k.of}</small>` : ""}</div><div class="l">${esc(k.label)}</div>
+    ${k.meter != null ? `<div class="meter"><i style="width:${Math.max(0, Math.min(100, k.meter))}%"></i></div>` : ""}${k.sub ? `<div class="s">${k.sub}</div>` : ""}</div></${tag}>`;
+}
+
+/** Bugungi holatlar halqasi (SVG) va izohi. */
+export function donutChart(parts: { status: DayStatus; n: number }[], centerTop: string, centerBottom: string): string {
+  const total = parts.reduce((a, p) => a + p.n, 0);
+  const R = 70, C = 2 * Math.PI * R;
+  let off = 0;
+  const arcs = total ? parts.filter((p) => p.n).map((p) => {
+    const len = (p.n / total) * C;
+    const a = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${STATUS_COLOR[p.status]}" stroke-width="22" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${STATUS_NAMES[p.status]}: ${p.n}</title></circle>`;
+    off += len;
+    return a;
+  }).join("") : `<circle cx="90" cy="90" r="${R}" fill="none" stroke="var(--soft)" stroke-width="22"/>`;
+  return `<div class="donut"><svg viewBox="0 0 180 180" role="img" aria-label="Bugungi holatlar">${arcs}
+    <text x="90" y="88" text-anchor="middle" font-size="28" font-weight="700" fill="currentColor">${esc(centerTop)}</text>
+    <text x="90" y="110" text-anchor="middle" font-size="12" fill="currentColor" opacity=".6">${esc(centerBottom)}</text></svg>
+    <ul>${parts.filter((p) => p.n).map((p) => `<li><span class="dot" style="background:${STATUS_COLOR[p.status]}"></span>${esc(STATUS_NAMES[p.status])}<b>${p.n}</b></li>`).join("") || `<li class="mut">Hali ma'lumot yo'q</li>`}</ul></div>`;
+}
+
+/** Kelish vaqtlari: 15 daqiqalik oraliqlarda nechta odam kelgani. Ish boshlanishi chiziq bilan, kechikkanlar sariq. */
+export function arrivalChart(mins: number[], startMin: number, graceMin: number, prev: number[] = []): string {
+  const from = Math.max(0, Math.floor((startMin - 90) / 15) * 15), to = Math.min(1440, from + 15 * 16);
+  const bins = Array.from({ length: (to - from) / 15 }, (_, i) => from + i * 15);
+  const count = (arr: number[]) => bins.map((b) => arr.filter((m) => m >= b && m < b + 15).length);
+  const cur = count(mins), old = count(prev);
+  const max = Math.max(1, ...cur, ...old);
+  const W = 640, H = 170, pad = 24, bw = (W - pad) / bins.length;
+  const hh = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  const bars = bins.map((b, i) => {
+    const x = pad + i * bw;
+    const h = (cur[i] / max) * (H - 34), hp = (old[i] / max) * (H - 34);
+    const late = b >= startMin + graceMin;
+    return `${prev.length ? `<rect x="${(x + bw * 0.12).toFixed(1)}" y="${(H - 18 - hp).toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${hp.toFixed(1)}" fill="currentColor" opacity=".08"><title>Kecha ${hh(b)}–${hh(b + 15)}: ${old[i]}</title></rect>` : ""}
+      <rect x="${(x + bw * 0.2).toFixed(1)}" y="${(H - 18 - h).toFixed(1)}" width="${(bw * 0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${late ? "var(--s-late)" : "var(--s-ok)"}"><title>Bugun ${hh(b)}–${hh(b + 15)}: ${cur[i]}</title></rect>
+      ${i % 2 === 0 ? `<text x="${(x + bw / 2).toFixed(1)}" y="${H - 4}" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">${hh(b)}</text>` : ""}`;
+  }).join("");
+  const sx = pad + ((startMin - from) / 15) * bw;
+  const line = startMin >= from && startMin <= to ? `<line x1="${sx.toFixed(1)}" x2="${sx.toFixed(1)}" y1="6" y2="${H - 18}" stroke="var(--acc)" stroke-dasharray="4 3"/><text x="${(sx + 4).toFixed(1)}" y="14" font-size="10.5" fill="var(--acc)">ish boshlanishi ${hh(startMin)}</text>` : "";
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kelish vaqtlari">${bars}${line}
+    <line x1="${pad}" x2="${W}" y1="${H - 18}" y2="${H - 18}" stroke="currentColor" opacity=".15"/><text x="0" y="14" font-size="10" fill="currentColor" opacity=".6">${max}</text></svg>`;
+}
+

@@ -16,6 +16,8 @@ export interface MonitorOptions {
   lateGraceMin: number;
   dailyReportMin: number | null;
   syncPersonsHours: number;
+  /** Kunlik hisobot matni (berilmasa oddiy hisob). Panelda smena va ta'tillar bo'lsa, jurnal bo'yicha yoziladi. */
+  summary?: (date: string) => Promise<string>;
 }
 
 const OVERLAP_MS = 2 * 60_000; // kechroq yozilgan hodisa ham tushib qolmasin
@@ -163,7 +165,7 @@ export class Monitor {
     const n = this.now();
     const today = localDate(n);
     if (this.lastReportDate === today || localMinutesOfDay(n) < this.o.dailyReportMin) return false;
-    const text = await this.dailySummary(today); // baza xatosi bo'lsa, keyingi aylanishda qayta uriniladi
+    const text = this.o.summary ? await this.o.summary(today) : await this.dailySummary(today); // baza xatosi bo'lsa, keyingi aylanishda qayta uriniladi
     this.lastReportDate = today;
     await this.notifier.send(text);
     return true;

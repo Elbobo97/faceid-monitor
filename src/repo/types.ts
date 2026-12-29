@@ -44,5 +44,7 @@ export interface Repo {
   appendAudit(a: AuditEntry): Promise<void>;
   /** Yangisi birinchi. */
   audit(f: AuditFilter): Promise<AuditEntry[]>;
+  /** Ixtiyoriy: bazaning to'liq nusxasini faylga yozish (SQLite). */
+  backupTo?(file: string): Promise<void>;
   close(): Promise<void>;
 }

@@ -64,6 +64,9 @@ export class SqliteRepo implements Repo {
   async init() { this.db.exec(SCHEMA); }
   async close() { this.db.close(); }
 
+  /** Ishlab turgan bazadan izchil nusxa (VACUUM INTO). */
+  async backupTo(file: string) { this.db.prepare("VACUUM INTO ?").run(file); }
+
   async syncDevices(cfgs: DeviceConfig[]) {
     this.tx(() => {
       // Ro'yxatdan olib tashlangan qurilma o'chirilmaydi, faqat nazoratdan chiqariladi (tarix saqlanadi).

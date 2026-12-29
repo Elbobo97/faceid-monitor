@@ -1,7 +1,11 @@
 // Veb panel: bosh sahifa, davomat jurnali, hisobotlar, xodimlar, smenalar, ta'tillar, foydalanuvchilar,
 // qurilmalar, hodisalar, CSV eksport va JSON API. Kirish: login sahifasi (cookie) yoki HTTP Basic.
 
+import { createReadStream } from "node:fs";
+import { rm } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { effectiveSettings, type EnvSettings } from "../admin/settings.ts";
 import { Admin } from "../admin/store.ts";
 import { buildAttendance, type AttendanceReport } from "../attendance.ts";
@@ -10,9 +14,10 @@ import type { Repo } from "../repo/types.ts";
 import { localDate, localDayRange } from "../time.ts";
 import { Forbidden, handlePost } from "./actions.ts";
 import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, type SessionUser } from "./auth.ts";
-import { loginPage, nav, page } from "./html.ts";
+import { loginPage, nav, page, PANEL_CSS } from "./html.ts";
+import { SetupWizard } from "./setup-wizard.ts";
 import {
-  auditPage, dashboardPage, deviceEditPage, devicesPage, permsPage, settingsPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
+  auditPage, dashboardPage, deviceEditPage, devicesPage, permsPage, settingsPage, telegramPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
   parseDate, parsePeriod, peoplePage, personEditPage, reportsPage, shiftsPage, tabelCsv, tabelPage, usersPage,
   type Ctx, type WebOptions,
 } from "./pages.ts";
@@ -56,6 +61,11 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     dailyReportMin: o.env?.dailyReportMin ?? null,
   };
   const guard = new LoginGuard();
+  const wizard = new SetupWizard(admin, !!o.password);
+  void wizard.needed().then((n) => {
+    if (n) console.log(`Tizim hali sozlanmagan. Brauzerda /ornatish sahifasini oching. Boshqa kompyuterdan o'rnatish kodi: ${wizard.code}`);
+  }).catch(() => undefined);
+  const cookieFor = async (login: string) => `${COOKIE}=${makeCookie(await admin.secret(), login, now())}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${12 * 3600}`;
 
   /** Eski JSON (/api/davomat) shakli o'zgarmaydi: boshqa tizimlar unga tayanishi mumkin. */
   async function attendance(date: string): Promise<AttendanceReport> {
@@ -81,6 +91,21 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     const org = (await effectiveSettings(admin, env)).orgName;
     const oo: WebOptions = { ...o, orgName: org };
 
+    if (path === "/ornatish") {
+      const local = SetupWizard.isLocal(ip);
+      if (!(await wizard.needed())) return redirect("/");
+      if (req.method !== "POST") return html(wizard.page(local, null, {}, PANEL_CSS));
+      if (!sameOrigin(req)) { res.writeHead(403); res.end("Taqiqlangan"); return; }
+      const f = await readBody(req);
+      const r = await wizard.submit(f, local, ip);
+      if ("error" in r) {
+        const v = Object.fromEntries([...f.entries()].filter(([k]) => !k.startsWith("parol")));
+        v.dam = f.getAll("dam").join(",");
+        return html(wizard.page(local, r.error, v, PANEL_CSS), 400);
+      }
+      return redirect("/qurilma?xabar=" + encodeURIComponent(`Tizim o'rnatildi. Endi birinchi Face ID terminalini qo'shing.`), { "Set-Cookie": await cookieFor(r.login) });
+    }
+
     if (path === "/kirish" && req.method === "POST") {
       const f = await readBody(req);
       const t = now().getTime();
@@ -94,9 +119,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       }
       guard.ok(ip);
       await admin.log(u.login, "Tizimga kirdi", "panel", null, ip);
-      return redirect(safeNext(f.get("next")), {
-        "Set-Cookie": `${COOKIE}=${makeCookie(await admin.secret(), u.login, now())}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${12 * 3600}`,
-      });
+      return redirect(safeNext(f.get("next")), { "Set-Cookie": await cookieFor(u.login) });
     }
 
     const who = await auth.fromRequest(req, now());
@@ -105,6 +128,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Face ID nazorati", charset="UTF-8"', "Content-Type": "text/plain; charset=utf-8" });
         res.end("Login talab qilinadi"); return;
       }
+      if (await wizard.needed()) return redirect("/ornatish");
       const noLogin = !o.password && !(await admin.users()).some((u) => u.active);
       return html(loginPage(org, noLogin ? "WEB_PASSWORD o'rnatilmagan, panel yopiq. .env faylida parol qo'ying." : null, safeNext(path + url.search)), 401);
     }
@@ -163,6 +187,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         return csv(`tabel-${c.q.get("oy") ?? localDate(c.now).slice(0, 7)}.csv`, await tabelCsv(c));
       }
       case "/men": return html(await myPage(c));
+      case "/telegram": return html(await telegramPage(c));
       case "/xodimlar": return can.seePeople(user) ? html(await peoplePage(c)) : deny();
       case "/xodim": {
         if (!can.editPeople(user)) return deny();
@@ -182,6 +207,18 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       case "/foydalanuvchilar": return can.users(user) ? html(await usersPage(c)) : deny();
       case "/ruxsatlar": return can.users(user) ? html(await permsPage(c)) : deny();
       case "/audit": return can.audit(user) ? html(await auditPage(c)) : deny();
+      case "/zaxira": {
+        if (!can.users(user)) return deny();
+        if (!repo.backupTo) return html(page("Zaxira nusxa", "/sozlamalar", `<p>PostgreSQL bazasi ishlatilmoqda: zaxira nusxani serverda <code>docker compose exec db pg_dump -U faceid faceid &gt; zaxira.sql</code> bilan oling.</p>`, { org, user }));
+        const file = join(tmpdir(), `faceid-zaxira-${Date.now()}.db`);
+        await repo.backupTo(file);
+        await admin.log(user.login, "Zaxira nusxa yuklab olindi", "baza", null, ip);
+        res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename="faceid-zaxira-${localDate(c.now)}.db"` });
+        const st = createReadStream(file);
+        st.on("close", () => void rm(file, { force: true }));
+        st.pipe(res);
+        return;
+      }
       case "/api/holat": return can.devices(user) ? json(await repo.listDevices()) : deny();
       case "/api/davomat": return can.seeAll(user) && can.seeJournal(user) ? json(await attendance(parseDate(c))) : deny();
       case "/api/jurnal": {

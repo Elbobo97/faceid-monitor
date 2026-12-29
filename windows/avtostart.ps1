@@ -17,7 +17,7 @@ if ($Remove) {
 
 $root = Split-Path -Parent $PSScriptRoot
 $node = (Get-Command node.exe).Source
-if (-not (Test-Path "$root\devices.json")) { Write-Host "Avval 1-ornatish.bat ni ishga tushiring."; exit 1 }
+if (-not (Test-Path "$root\node_modules")) { Write-Host "Avval ORNATISH.bat ni ishga tushiring."; exit 1 }
 New-Item -ItemType Directory -Force "$root\logs" | Out-Null
 
 $cmd = "/d /s /c `"`"$node`" --import tsx src/main.ts all >> logs\faceid.log 2>&1`""
