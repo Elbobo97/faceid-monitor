@@ -13,7 +13,8 @@ _setKey("bot-sinov");
 const at = (h: number, m = 0) => new Date(localDayRange("2026-12-28")[0].getTime() + (h * 60 + m) * 60_000);
 
 async function fakeTelegram() {
-  const sent: { chat_id: number; text: string }[] = [];
+  const sent: { chat_id: number; text: string; kb?: { text: string; callback_data: string }[][]; edit?: boolean }[] = [];
+  const files: { chat_id: number; body: string }[] = [];
   let queue: any[] = [];
   let uid = 0;
   const srv = createServer((req, res) => {
@@ -21,18 +22,22 @@ async function fakeTelegram() {
     req.on("data", (c) => (body += c));
     req.on("end", () => {
       const m = /\/bot([^/]+)\/(\w+)$/.exec(req.url ?? "");
-      const j = body ? JSON.parse(body) : {};
+      let j: any = {};
+      try { j = body ? JSON.parse(body) : {}; } catch { j = { raw: body }; }
       const ok = (result: unknown) => res.end(JSON.stringify({ ok: true, result }));
       if (m?.[1] !== "123:TOKEN") { res.statusCode = 401; return res.end(JSON.stringify({ ok: false, description: "Unauthorized" })); }
       if (m[2] === "getMe") return ok({ username: "demo_bot" });
-      if (m[2] === "sendMessage") { sent.push({ chat_id: j.chat_id, text: j.text }); return ok({}); }
+      if (m[2] === "sendMessage" || m[2] === "editMessageText") { sent.push({ chat_id: j.chat_id, text: j.text, kb: j.reply_markup?.inline_keyboard, edit: m[2] === "editMessageText" }); return ok({ message_id: sent.length }); }
+      if (m[2] === "answerCallbackQuery" || m[2] === "setMyCommands") return ok(true);
+      if (m[2] === "sendDocument") { const chat = /name="chat_id"\s+(-?\d+)/.exec(j.raw)?.[1]; files.push({ chat_id: Number(chat), body: j.raw }); return ok({}); }
       if (m[2] === "getUpdates") { const u = queue.filter((x) => x.update_id >= (j.offset ?? 0)); queue = []; return ok(u); }
       res.statusCode = 404; res.end("{}");
     });
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   const say = (chat: number, text: string, type = "private") => queue.push({ update_id: ++uid, message: { chat: { id: chat, type }, from: { first_name: "Test" }, text } });
-  return { srv, sent, say, base: `http://127.0.0.1:${(srv.address() as any).port}` };
+  const press = (chat: number, data: string) => queue.push({ update_id: ++uid, callback_query: { id: `q${uid}`, data, message: { message_id: 7, chat: { id: chat, type: "private" } } } });
+  return { srv, sent, files, say, press, base: `http://127.0.0.1:${(srv.address() as any).port}` };
 }
 
 test("Bot: kod bilan ulanadi, xodim /men, rahbar faqat o'z bo'limi, begonaga ma'lumot bermaydi", async () => {
@@ -89,6 +94,34 @@ test("Bot: kod bilan ulanadi, xodim /men, rahbar faqat o'z bo'limi, begonaga ma'
     await repo.insertEvents(dev.id, [ev("1", at(12, 7))]);
     await bot.notifyPasses();
     assert.match(last(501), /o'chirildi/, "xabar o'chirilgandan keyin yangi o'tish yuborilmaydi");
+
+    // Tugmali menyu: rahbar.
+    tg.say(600, "Menyu"); await bot.pollOnce();
+    const menu = tg.sent.filter((x) => x.chat_id === 600).at(-1)!;
+    const datas = menu.kb!.flat().map((b) => b.callback_data);
+    for (const d of ["d", "l:abs:0", "l:late:0", "find", "dates", "depts", "xl"]) assert.ok(datas.includes(d), d);
+    tg.press(600, "l:late:0"); await bot.pollOnce();
+    const late = tg.sent.filter((x) => x.chat_id === 600).at(-1)!;
+    assert.equal(late.edit, true, "tugma bosilganda xabar yangilanadi");
+    assert.match(late.text, /Kech kelganlar, bugun: 1/); assert.ok(late.kb!.flat().some((b) => b.callback_data === "p:1"), "odam tugmasi");
+    tg.press(600, "p:1"); await bot.pollOnce();
+    assert.match(last(600), /^Aziz/); assert.match(last(600), /Bugun: Kech keldi/);
+    tg.press(600, "p:3"); await bot.pollOnce();
+    assert.match(last(600), /ruxsatingiz yo'q/, "boshqa bo'lim xodimi kartasi ochilmaydi");
+    tg.press(600, "b:b"); await bot.pollOnce();
+    assert.doesNotMatch(last(600), /Kafedra/, "ruxsatsiz bo'limni tanlab bo'lmaydi");
+    tg.say(600, "dilno"); await bot.pollOnce();
+    assert.match(last(600), /^Dilnoza/, "ism bo'yicha qidiruv, bitta natija darhol karta");
+    tg.say(600, "bekzod"); await bot.pollOnce();
+    assert.match(last(600), /topilmadi/, "o'z bo'limi tashqarisidagi odam qidiruvda chiqmaydi");
+    tg.press(600, "x:t:2026-12"); await bot.pollOnce();
+    const f = tg.files.at(-1)!;
+    assert.equal(f.chat_id, 600); assert.match(f.body, /tabel-2026-12\.csv/); assert.match(f.body, /Aziz/); assert.doesNotMatch(f.body, /Bekzod/);
+    tg.press(501, "l:abs:0"); await bot.pollOnce();
+    assert.doesNotMatch(last(501), /Kelmagan/, "oddiy xodim rahbar tugmasini bosa olmaydi");
+    tg.press(999, "d"); await bot.pollOnce();
+    assert.equal(last(999), "", "ulanmagan chatga javob yo'q");
+    assert.ok((await repo.audit({})).some((x) => x.action === "Eksport (Telegram)"));
 
     tg.say(501, "/uzish"); await bot.pollOnce();
     assert.deepEqual((await botLinks(admin)).map((l) => l.login), ["rahbar"]);

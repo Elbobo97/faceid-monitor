@@ -11,6 +11,7 @@ import {
   type DayJournal, type DayStatus, type JournalRow,
 } from "../journal.ts";
 import { diskFree, listBackups, type BackupInfo } from "../health.ts";
+import { buildTabel, journalCsv, monthDates, tabelCsv as tabelCsvText } from "../reports.ts";
 import type { Repo } from "../repo/types.ts";
 import { botLinks } from "../telegram/bot.ts";
 import { humanDuration, localDate, localDayRange, localTime } from "../time.ts";
@@ -264,13 +265,7 @@ export async function journalPage(c: Ctx): Promise<string> {
 }
 
 const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-export function journalCsv(days: DayJournal[]): string {
-  const lines = [["Sana", "ID", "F.I.Sh", "Bo'lim", "Lavozim", "Smena", "Holat", "Keldi", "Ketdi", "Ichkarida (daq)", "Kechikish (daq)", "Erta ketish (daq)", "O'tishlar", "Izoh"].map(cell).join(";")];
-  for (const d of days) for (const r of d.rows) lines.push([r.date, r.employeeNo, r.name, r.department ?? "", r.position, r.shiftName, STATUS_NAMES[r.status],
-    tm(r.firstIn).replace("—", ""), r.stillInside ? "" : tm(r.lastOut).replace("—", ""), Math.round(r.insideMs / 60000), r.late ? r.lateMin : 0,
-    r.early ? r.earlyMin : 0, r.passes, r.note ?? ""].map(cell).join(";"));
-  return "﻿" + lines.join("\r\n"); // BOM: Excel o'zbek/kirill harflarini to'g'ri ochadi
-}
+export { journalCsv } from "../reports.ts";
 
 export async function journalCsvFor(c: Ctx, dates: string[]): Promise<string> {
   const { ids } = await scope(c);
@@ -323,19 +318,10 @@ const CODE_CLASS: Record<string, string> = { K: "c-K", E: "c-E", KE: "c-KE", "�
 async function tabelData(c: Ctx) {
   const today = localDate(c.now);
   const oy = /^\d{4}-\d{2}$/.test(c.q.get("oy") ?? "") ? c.q.get("oy")! : today.slice(0, 7);
-  const [y, m] = oy.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const dates = dateRange(`${oy}-01`, `${oy}-${String(last).padStart(2, "0")}`);
+  const dates = monthDates(oy);
   const { ids, selected } = await scope(c);
   const days = await buildJournal(c.repo, c.admin, dates.filter((d) => d <= today), { now: c.now, departmentIds: ids });
-  const byEmp = new Map<string, { name: string; dept: string | null; codes: Map<string, JournalRow> }>();
-  for (const d of days) for (const r of d.rows) {
-    const e = byEmp.get(r.employeeNo) ?? byEmp.set(r.employeeNo, { name: r.name, dept: r.department, codes: new Map() }).get(r.employeeNo)!;
-    e.codes.set(r.date, r);
-  }
-  const totals = new Map(personTotals(days).map((t) => [t.employeeNo, t]));
-  const list = [...byEmp.entries()].sort((a, b) => (a[1].dept ?? "￿").localeCompare(b[1].dept ?? "￿") || a[1].name.localeCompare(b[1].name));
-  return { oy, dates, list, totals, selected };
+  return { oy, dates, ...buildTabel(days), selected };
 }
 
 export async function tabelPage(c: Ctx): Promise<string> {
@@ -361,14 +347,8 @@ export async function tabelPage(c: Ctx): Promise<string> {
 }
 
 export async function tabelCsv(c: Ctx): Promise<string> {
-  const { oy, dates, list, totals } = await tabelData(c);
-  const lines = [["ID", "F.I.Sh", "Bo'lim", ...dates.map((d) => d.slice(8)), "Keldi", "Kelmadi", "Kechikishlar", "Ishlagan (soat)"].map(cell).join(";")];
-  for (const [emp, e] of list) {
-    const t = totals.get(emp)!;
-    lines.push([emp, e.name, e.dept ?? "", ...dates.map((d) => { const r = e.codes.get(d); return r ? STATUS_CODE[r.status] : ""; }),
-      t.present, t.absent, t.lateCount, (t.workedMs / 3600000).toFixed(1)].map(cell).join(";"));
-  }
-  return "﻿" + `${cell(`Tabel ${oy}`)}\r\n` + lines.join("\r\n");
+  const d = await tabelData(c);
+  return tabelCsvText(d.oy, d.dates, d);
 }
 
 // ---------- Mening davomatim ----------

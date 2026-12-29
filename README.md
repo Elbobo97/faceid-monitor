@@ -145,6 +145,12 @@ Sozlash:
    - xodimlar (panel hisobi yo'q): **xodim kartasi → Telegram ulash kodi** (kodni kadrlar bo'limi beradi).
 3. Kodni botga `/start 123456` ko'rinishida yuboradi. Kod 24 soat amal qiladi va bir marta ishlatiladi.
 
+Ulangandan keyin pastda **Menyu** tugmasi turadi. U xabar ostida tugmali menyu ochadi; tugma bosilganda o'sha xabarning o'zi yangilanadi, chat to'lib ketmaydi.
+
+- **Xodim:** "Bugun va hafta", "Shu oy", kirdi-chiqdi xabarini yoqish/o'chirish.
+- **Rahbar va davomatni ko'rish ruxsati borlar:** "Umumiy holat", "Kelmaganlar", "Kechikkanlar", "Erta ketganlar", "Ichkarida" (25 tadan sahifalab, ro'yxatdagi odamni bossangiz uning kartasi ochiladi); "Sanani tanlash" (oxirgi 8 kun), "Bo'limni tanlash" (faqat ruxsat berilgan bo'limlar); "Xodimni qidirish"; "Excel hisobotlar" (shu va o'tgan oy tabeli, tanlangan kun jurnali CSV fayl bo'lib keladi va audit jurnaliga yoziladi).
+- **Qidirish:** rahbar xodimning ismini (yoki ID raqamini) shunchaki yozib yuboradi. Bitta odam topilsa darhol uning kartasi: bugun, oxirgi kunlar, shu oy yig'indisi. Faqat o'z bo'limlari ichida qidiriladi.
+
 | Buyruq | Kimga | Nima |
 |---|---|---|
 | `/men` | xodim | bugungi holat va oxirgi 7 kun |
@@ -152,6 +158,10 @@ Sozlash:
 | `/xabarlar` | xodim | har bir kirib-chiqishda "Kirdingiz 08:52" xabarini yoqish yoki o'chirish |
 | `/bugun` | davomatni ko'rish ruxsati borlar | bugungi umumiy holat |
 | `/kelmadi`, `/kech`, `/ichkarida` | shu | ro'yxatlar (bo'lim boshlig'iga faqat o'z bo'limi) |
+| `/menyu` | hamma | tugmali menyu |
+| `/qidir ISM` | shu | xodimni qidirish |
+| `/tabel` | shu | shu oy tabeli, Excel (CSV) fayl |
+| `/bugun 2026-12-20` | shu | boshqa kun holati |
 | `/uzish` | hamma | botni uzish |
 
 Bot ulanmagan chatga hech qanday ma'lumot bermaydi va guruhlarda buyruqlarga javob bermaydi. Ulangan chatlar ro'yxati va "Uzish" tugmasi Sozlamalar sahifasida.
