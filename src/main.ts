@@ -4,14 +4,22 @@
 //   web    - faqat veb panel
 //   check  - har bir terminalga bir marta ulanib, natijani chiqaradi (sozlashni tekshirish uchun)
 
+import { existsSync } from "node:fs";
 import { makeAdapters, makeNotifier, makeRepo } from "./build.ts";
 import { loadConfig, loadDevices } from "./config.ts";
 import { Monitor } from "./monitor.ts";
 import { localDate, localTime } from "./time.ts";
 import { createWebServer } from "./web/server.ts";
 
+// Docker'siz ishga tushganda .env shu yerda o'qiladi. Muhitda bor o'zgaruvchilar ustun turadi.
+if (existsSync(".env")) process.loadEnvFile(".env");
+
 const mode = process.argv[2] ?? "all";
 const cfg = loadConfig();
+if (!existsSync(cfg.devicesFile)) {
+  console.error(`${cfg.devicesFile} topilmadi. Avval sozlang: npm run setup`);
+  process.exit(1);
+}
 const devices = loadDevices(cfg.devicesFile);
 const adapters = makeAdapters(devices.filter((d) => d.enabled !== false));
 
@@ -33,7 +41,7 @@ if (mode === "check") {
   process.exit(0);
 }
 
-if (!cfg.databaseUrl) console.warn("DATABASE_URL berilmagan: ma'lumotlar faqat xotirada saqlanadi va qayta ishga tushganda yo'qoladi.");
+console.log(cfg.databaseUrl ? "Baza: PostgreSQL" : `Baza: ${cfg.dbFile}`);
 const repo = makeRepo(cfg);
 await repo.init();
 await repo.syncDevices(devices);
@@ -60,7 +68,7 @@ if (mode === "all" || mode === "worker") {
 
 if (mode === "all" || mode === "web") {
   if (!cfg.webPassword) console.warn("WEB_PASSWORD bo'sh: veb panel hech kimni kiritmaydi. .env da parol qo'ying.");
-  createWebServer(repo, { port: cfg.webPort, user: cfg.webUser, password: cfg.webPassword,
+  createWebServer(repo, { port: cfg.webPort, orgName: cfg.orgName, user: cfg.webUser, password: cfg.webPassword,
     workStartMin: cfg.workStartMin, workDays: cfg.workDays, lateGraceMin: cfg.lateGraceMin })
     .listen(cfg.webPort, () => console.log(`Veb panel: http://0.0.0.0:${cfg.webPort}/`));
 }

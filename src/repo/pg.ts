@@ -1,4 +1,4 @@
-// PostgreSQL saqlash qatlami. Kuzatuv tizimining postgres:16 bazasida yoki alohida bazada ishlaydi.
+// PostgreSQL saqlash qatlami (Docker bilan o'rnatilganda).
 
 import { readFile } from "node:fs/promises";
 import pg from "pg";

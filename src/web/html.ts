@@ -24,12 +24,12 @@ button,.btn{background:var(--acc);color:#fff;border:0;cursor:pointer;text-decora
 .small{font-size:13px}
 `;
 
-export function page(title: string, active: string, body: string, opts: { refreshSec?: number } = {}): string {
+export function page(title: string, active: string, body: string, opts: { refreshSec?: number; org?: string } = {}): string {
   const nav: [string, string][] = [["/", "Qurilmalar"], ["/davomat", "Davomat"], ["/hodisalar", "Hodisalar"]];
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${opts.refreshSec ? `<meta http-equiv="refresh" content="${opts.refreshSec}">` : ""}
-<title>${esc(title)} | Face ID nazorati</title><style>${CSS}</style></head><body>
-<header><b>Face ID nazorati</b>${nav.map(([h, t]) => `<a href="${h}" class="${active === h ? "on" : ""}">${t}</a>`).join("")}</header>
+<title>${esc(title)} | ${opts.org ? esc(opts.org) + " | " : ""}Face ID nazorati</title><style>${CSS}</style></head><body>
+<header><b>${opts.org ? esc(opts.org) + " · " : ""}Face ID nazorati</b>${nav.map(([h, t]) => `<a href="${h}" class="${active === h ? "on" : ""}">${t}</a>`).join("")}</header>
 <main>${body}</main></body></html>`;
 }

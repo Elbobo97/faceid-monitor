@@ -10,6 +10,7 @@ import { esc, page } from "./html.ts";
 
 export interface WebOptions {
   port: number;
+  orgName?: string;
   user: string;
   password: string;
   workStartMin: number;
@@ -84,7 +85,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       <h2>Holat o'zgarishlari</h2>
       <table><thead><tr><th>Vaqt</th><th>Terminal</th><th>Hodisa</th><th>Izoh</th></tr></thead>
       <tbody>${log || `<tr><td colspan="4" class="mut">Hali o'zgarish yo'q</td></tr>`}</tbody></table>
-      <p class="small mut">Sahifa har 30 soniyada yangilanadi.</p>`, { refreshSec: 30 });
+      <p class="small mut">Sahifa har 30 soniyada yangilanadi.</p>`, { refreshSec: 30, org: o.orgName });
   }
 
   async function attendancePage(q: URLSearchParams): Promise<string> {
@@ -112,7 +113,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       <tbody>${rows || `<tr><td colspan="7" class="mut">Bu sanada o'tish yo'q</td></tr>`}</tbody></table>
       <h2>Kelmaganlar (${rep.absent.length})</h2>
       <table><thead><tr><th>Xodim</th><th>ID</th><th>Bo'lim</th></tr></thead>
-      <tbody>${absent || `<tr><td colspan="3" class="mut">${rep.dayOff ? "Dam olish kuni" : "Ro'yxatdagi hamma keldi yoki xodimlar ro'yxati hali yuklanmagan"}</td></tr>`}</tbody></table>`);
+      <tbody>${absent || `<tr><td colspan="3" class="mut">${rep.dayOff ? "Dam olish kuni" : "Ro'yxatdagi hamma keldi yoki xodimlar ro'yxati hali yuklanmagan"}</td></tr>`}</tbody></table>`, { org: o.orgName });
   }
 
   async function eventsPage(q: URLSearchParams): Promise<string> {
@@ -138,7 +139,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         <button>Ko'rsatish</button></form>
       <table><thead><tr><th>Vaqt</th><th>Terminal</th><th>Hodisa</th><th>Yo'nalish</th><th>Xodim</th></tr></thead>
       <tbody>${rows || `<tr><td colspan="5" class="mut">Hodisa yo'q</td></tr>`}</tbody></table>
-      ${list.length === 1000 ? `<p class="small mut">Faqat oxirgi 1000 ta ko'rsatildi.</p>` : ""}`);
+      ${list.length === 1000 ? `<p class="small mut">Faqat oxirgi 1000 ta ko'rsatildi.</p>` : ""}`, { org: o.orgName });
   }
 
   async function attendanceCsv(q: URLSearchParams): Promise<string> {

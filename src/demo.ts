@@ -54,7 +54,7 @@ setTimeout(() => { yot.online = true; }, 120_000);
 setInterval(() => monitor.checkStatusOnce().catch(console.error), 10_000);
 setInterval(() => monitor.pullEventsOnce().catch(console.error), 20_000);
 
-createWebServer(repo, { port, user: "admin", password: process.env.WEB_PASSWORD ?? "demo", workStartMin: 540, lateGraceMin: 10 })
+createWebServer(repo, { port, orgName: process.env.ORG_NAME ?? "Namuna tashkilot", user: "admin", password: process.env.WEB_PASSWORD ?? "demo", workStartMin: 540, lateGraceMin: 10 })
   .listen(port, () => {
     console.log(`Demo panel: http://localhost:${port}/  (login: admin, parol: ${process.env.WEB_PASSWORD ?? "demo"})`);
     console.log(`Demo davomati: http://localhost:${port}/davomat?sana=${demoDate}`);

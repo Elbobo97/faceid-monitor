@@ -20,11 +20,12 @@ Face ID terminallar (Hikvision, ISAPI, port 80)
   faceid-monitor (Node.js, TypeScript)  ──►  Telegram: o'chdi / tiklandi / kunlik hisobot
         │
         ▼
-  PostgreSQL 16 (faceid_* jadvallari)  ──►  Veb panel :8090 (Qurilmalar, Davomat, Hodisalar, CSV)
+  SQLite fayli yoki PostgreSQL  ──►  Veb panel :8090 (Qurilmalar, Davomat, Hodisalar, CSV)
 ```
 
 - **Adapter.** Har bir terminal turi uchun alohida adapter yoziladi (`src/adapters/`). Hozir `hikvision` (haqiqiy) va `mock` (demo) bor. Boshqa brend qo'shish uchun `AccessAdapter` shartnomasidagi uchta funksiyani yozish kifoya: holat, hodisalar, xodimlar.
-- **Kuzatuv tizimi bilan bog'liqligi.** Tuzilishi kuzatuv tizimiga o'xshaydi: TypeScript, PostgreSQL 16, Docker compose, Telegram. Lekin kodi alohida. Shuning uchun kuzatuv tizimini buzmaydi va uni qayta ishga tushirmasdan yangilanadi. Jadvallari `faceid_` bilan boshlanadi, shuning uchun kerak bo'lsa kuzatuv bazasiga ham joylashtirsa bo'ladi.
+- **Mustaqil tizim.** O'z kodi, bazasi, porti va sozlamalari bor, boshqa tizimlarga bog'liq emas. Har bir tashkilotga alohida nusxa o'rnatiladi, nomi `ORG_NAME` da yoziladi.
+- **Baza.** Odatda bitta SQLite fayli (`data/faceid.db`), alohida baza serveri kerak emas. `DATABASE_URL` berilsa yoki Docker bilan o'rnatilsa, PostgreSQL ishlatiladi.
 - **Port.** 8090. Band bo'lsa, `docker-compose.yml` da o'zgartiring.
 
 ## Ishga tushirishdan oldin terminalda
@@ -34,7 +35,31 @@ Face ID terminallar (Hikvision, ISAPI, port 80)
 3. **Vaqtni to'g'rilang.** Terminal soati noto'g'ri bo'lsa, davomat ham noto'g'ri chiqadi. NTP yoki qo'lda Toshkent vaqti (UTC+05:00) qo'ying.
 4. **Yo'nalishni belgilang.** Har bir terminal kirish (`IN`), chiqish (`OUT`) yoki ikkalasi (`BOTH`) ekanini yozing. `BOTH` da odatda 1-o'quvchi kirish, 2-o'quvchi chiqish bo'ladi (`inReaderNo`). Terminalda davomat rejimi (Check In / Check Out) yoqilgan bo'lsa, tizim yo'nalishni undan oladi.
 
-## O'rnatish (serverda)
+## O'rnatish: Windows kompyuter
+
+Kerak: Node.js 22.13 yoki yangisi (https://nodejs.org, LTS) va o'rnatish paytida internet. Docker kerak emas.
+
+1. Loyiha papkasini kompyuterga ko'chiring, masalan `C:\faceid-monitor`. Eski `.env`, `devices.json`, `data` va `node_modules` ni birga ko'chirmang.
+2. `windows\1-ornatish.bat` ni oching. U kerakli paketlarni o'rnatadi, tashkilot nomi, panel paroli, Telegram va terminallarni so'raydi, keyin ulanishni tekshiradi.
+3. `windows\2-ishga-tushirish.bat` bilan sinab ko'ring: `http://localhost:8090/`, login `admin`.
+4. Hammasi joyida bo'lsa, oynani yoping va `windows\3-avtostart-yoqish.bat` ni administrator sifatida oching. Tizim Windows yonganda o'zi ishga tushadi. Panel boshqa kompyuterlardan ham ochilishini xohlasangiz, 8090-portni ham ochib beradi.
+
+O'chirish: `windows\avtostart-ochirish.bat` (ma'lumotlar saqlanib qoladi). Kompyuter doim yoniq turishi va uyqu rejimiga o'tmasligi kerak.
+
+## O'rnatish: Linux yoki macOS, Docker'siz
+
+```bash
+npm ci --omit=dev
+npm run setup     # savol-javob bilan .env va devices.json ni yozadi
+npm run check     # terminallarga ulanishni tekshiradi
+npm start
+```
+
+## Zaxira nusxa va ko'chirish
+
+Avval tizimni to'xtating, keyin `data` papkasi, `.env` va `devices.json` ni nusxalang. Yangi kompyuterda shu fayllarni joyiga qo'yib ishga tushirsangiz, tarix saqlanib qoladi. `.env` va `devices.json` da parollar bor, ularni ochiq joyga qo'ymang.
+
+## O'rnatish: Docker bilan (server)
 
 ```bash
 # papkani serverga ko'chiring, masalan ~/faceid
@@ -85,7 +110,7 @@ ssh FOYDALANUVCHI@SERVER_IP 'curl -s -m 5 -o /dev/null -w "%{http_code}\n" http:
 - **Qurilmalar:** har bir terminalning holati, IP, model, proshivka, oxirgi javob va oxirgi o'tish vaqti, holat o'zgarishlari tarixi. Sahifa har 30 soniyada yangilanadi.
 - **Davomat:** sana tanlanadi. Kelgan, kechikkan, kelmagan va hali ichkarida bo'lganlar ko'rinadi, CSV yuklab olinadi. Kechikish `WORK_START` va `LATE_GRACE_MIN` bo'yicha hisoblanadi. Ish kunlari `WORK_DAYS` da (odatiy `1-6`, dushanba–shanba). Dam olish kunida kelganlar ko'rinadi, kechikish va "kelmadi" hisoblanmaydi. Bayram kunlari hozircha hisobga olinmaydi.
 - **Hodisalar:** kun bo'yicha hamma o'tishlar va rad etilgan urinishlar, terminal va natija bo'yicha filtr bilan.
-- **API:** `/api/holat` va `/api/davomat?sana=2026-12-28` JSON qaytaradi. Kuzatuv tizimi yoki boshqa ichki sayt shu yerdan ma'lumot olishi mumkin.
+- **API:** `/api/holat` va `/api/davomat?sana=2026-12-28` JSON qaytaradi. Boshqa ichki tizimlar shu yerdan ma'lumot olishi mumkin.
 
 "Kelmaganlar" ro'yxati terminallardagi foydalanuvchilar ro'yxatidan tuziladi. Yotoqxona kabi `attendance: false` terminallardagi odamlar bu ro'yxatga kirmaydi. Hamma davomat terminallaridan o'chirilgan xodim keyingi to'liq yangilanishda ro'yxatdan chiqadi, tarixi saqlanadi. Terminallardan biri javob bermasa, hech kim chiqarilmaydi. Bo'lim nomini `faceid_person.department` ustuniga yozsangiz, u panelda va CSV'da chiqadi.
 
@@ -128,6 +153,9 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 | `src/monitor.ts` | Holat kuzatuvi, ogohlantirishlar, hodisalarni tortish, kunlik hisobot |
 | `src/attendance.ts` | Kunlik davomat hisobi |
 | `src/web/server.ts` | Veb panel, CSV va JSON API |
+| `src/repo/sqlite.ts` | SQLite bazasi (odatiy) |
 | `src/repo/pg.ts`, `sql/schema.sql` | PostgreSQL jadvallari va so'rovlar |
+| `src/setup.ts` | Sozlash yordamchisi (`npm run setup`) |
+| `windows/` | Windows'da o'rnatish va avtostart |
 | `src/main.ts` | Ishga tushirish: `all`, `worker`, `web`, `check` |
 | `src/demo.ts` | Terminalsiz demo |

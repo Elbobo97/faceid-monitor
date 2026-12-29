@@ -5,7 +5,11 @@ import { parseHHMM, parseWorkDays } from "./time.ts";
 import type { DeviceConfig } from "./types.ts";
 
 export interface AppConfig {
+  /** Panel va xabarlarda ko'rinadigan tashkilot nomi. */
+  orgName: string;
+  /** Berilsa PostgreSQL, aks holda SQLite fayli (dbFile). */
   databaseUrl?: string;
+  dbFile: string;
   devicesFile: string;
   webPort: number;
   webUser: string;
@@ -38,7 +42,9 @@ function num(k: string, d: number, min: number): number {
 
 export function loadConfig(): AppConfig {
   return {
-    databaseUrl: env("DATABASE_URL"),
+    orgName: env("ORG_NAME", "")!.trim(),
+    databaseUrl: env("DATABASE_URL") || undefined,
+    dbFile: env("DB_FILE") || "./data/faceid.db",
     devicesFile: env("DEVICES_FILE", "./devices.json")!,
     webPort: num("WEB_PORT", 8090, 1),
     webUser: env("WEB_USER", "admin")!,

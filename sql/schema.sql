@@ -1,5 +1,5 @@
 -- Face ID nazorati jadvallari. Hammasi "faceid_" bilan boshlanadi,
--- shuning uchun kuzatuv tizimining bazasida ham to'qnashmaydi.
+-- shuning uchun boshqa jadvallar bilan to'qnashmaydi.
 -- Takroran ishga tushirsa bo'ladi (IF NOT EXISTS).
 
 CREATE TABLE IF NOT EXISTS faceid_device (
