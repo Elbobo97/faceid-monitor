@@ -1,6 +1,6 @@
 // Kunlik davomat hisobi. Faqat muvaffaqiyatli (PASS) va xodim raqami bor o'tishlar hisobga olinadi.
 
-import { localMinutesOfDay } from "./time.ts";
+import { localMinutesOfDay, weekday } from "./time.ts";
 import type { EventRow, PersonRow } from "./types.ts";
 
 export interface AttendanceRow {
@@ -21,6 +21,8 @@ export interface AttendanceRow {
 
 export interface AttendanceReport {
   date: string;
+  /** Dam olish kuni: kelganlar ko'rinadi, kechikish va "kelmadi" hisoblanmaydi. */
+  dayOff: boolean;
   rows: AttendanceRow[];
   absent: PersonRow[];
   totals: { present: number; late: number; absent: number; stillInside: number; failed: number };
@@ -31,6 +33,8 @@ export interface AttendanceOptions {
   workStartMin: number;
   /** Necha daqiqa kechikish "kechikdi" hisoblanmaydi. */
   graceMin: number;
+  /** Ish kunlari (1 dushanba ... 7 yakshanba). Berilmasa, har kuni ish kuni. */
+  workDays?: Set<number>;
   /** Davomatga kirmaydigan qurilmalar (masalan yotoqxona). */
   excludeDeviceIds?: Set<number>;
 }
@@ -39,6 +43,7 @@ export interface AttendanceOptions {
 export function buildAttendance(
   date: string, events: EventRow[], persons: PersonRow[], o: AttendanceOptions,
 ): AttendanceReport {
+  const dayOff = o.workDays ? !o.workDays.has(weekday(date)) : false;
   const counted = o.excludeDeviceIds?.size ? events.filter((e) => !o.excludeDeviceIds!.has(e.deviceId)) : events;
   const passes = counted.filter((e) => e.result === "PASS" && e.employeeNo)
     .sort((a, b) => a.time.getTime() - b.time.getTime());
@@ -78,7 +83,7 @@ export function buildAttendance(
 
     // Kunning birinchi o'tishi chiqish bo'lsa, xodim avvaldan ichkarida bo'lgan: kechikish yo'q.
     const startMin = localMinutesOfDay(firstIn);
-    const lateMin = list[0].direction === "OUT" ? 0 : Math.max(0, startMin - o.workStartMin);
+    const lateMin = dayOff || list[0].direction === "OUT" ? 0 : Math.max(0, startMin - o.workStartMin);
     rows.push({
       employeeNo: emp,
       name: p?.name || list.find((e) => e.name)?.name || `ID ${emp}`,
@@ -91,9 +96,9 @@ export function buildAttendance(
   }
   rows.sort((a, b) => a.firstIn!.getTime() - b.firstIn!.getTime());
 
-  const absent = persons.filter((p) => p.active && !byEmp.has(p.employeeNo));
+  const absent = dayOff ? [] : persons.filter((p) => p.active && !byEmp.has(p.employeeNo));
   return {
-    date, rows, absent,
+    date, dayOff, rows, absent,
     totals: {
       present: rows.length,
       late: rows.filter((r) => r.late).length,

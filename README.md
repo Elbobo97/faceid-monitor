@@ -83,7 +83,7 @@ ssh FOYDALANUVCHI@SERVER_IP 'curl -s -m 5 -o /dev/null -w "%{http_code}\n" http:
 ## Veb panel
 
 - **Qurilmalar:** har bir terminalning holati, IP, model, proshivka, oxirgi javob va oxirgi o'tish vaqti, holat o'zgarishlari tarixi. Sahifa har 30 soniyada yangilanadi.
-- **Davomat:** sana tanlanadi. Kelgan, kechikkan, kelmagan va hali ichkarida bo'lganlar ko'rinadi, CSV yuklab olinadi. Kechikish `WORK_START` va `LATE_GRACE_MIN` bo'yicha hisoblanadi.
+- **Davomat:** sana tanlanadi. Kelgan, kechikkan, kelmagan va hali ichkarida bo'lganlar ko'rinadi, CSV yuklab olinadi. Kechikish `WORK_START` va `LATE_GRACE_MIN` bo'yicha hisoblanadi. Ish kunlari `WORK_DAYS` da (odatiy `1-6`, dushanba–shanba). Dam olish kunida kelganlar ko'rinadi, kechikish va "kelmadi" hisoblanmaydi. Bayram kunlari hozircha hisobga olinmaydi.
 - **Hodisalar:** kun bo'yicha hamma o'tishlar va rad etilgan urinishlar, terminal va natija bo'yicha filtr bilan.
 - **API:** `/api/holat` va `/api/davomat?sana=2026-12-28` JSON qaytaradi. Kuzatuv tizimi yoki boshqa ichki sayt shu yerdan ma'lumot olishi mumkin.
 

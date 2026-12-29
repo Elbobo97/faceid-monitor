@@ -12,6 +12,7 @@ export interface MonitorOptions {
   offlineAfterFails: number;
   backfillDays: number;
   workStartMin: number;
+  workDays?: Set<number>;
   lateGraceMin: number;
   dailyReportMin: number | null;
   syncPersonsHours: number;
@@ -165,14 +166,15 @@ export class Monitor {
     const all = await this.repo.listDevices();
     const devices = all.filter((d) => d.enabled);
     const rep = buildAttendance(date, await this.repo.events({ from, to }), await this.repo.listPersons(),
-      { workStartMin: this.o.workStartMin, graceMin: this.o.lateGraceMin,
+      { workStartMin: this.o.workStartMin, graceMin: this.o.lateGraceMin, workDays: this.o.workDays,
         excludeDeviceIds: new Set(all.filter((d) => !d.forAttendance).map((d) => d.id)) });
     const off = devices.filter((d) => d.state === "OFFLINE");
     const lines = [
       `Face ID kunlik hisobot, ${date}`,
       `Terminallar: ${devices.length - off.length}/${devices.length} ishlayapti`,
       ...off.map((d) => `  o'chiq: ${d.name}`),
-      `Keldi: ${rep.totals.present}, kechikdi: ${rep.totals.late}, kelmadi: ${rep.totals.absent}`,
+      rep.dayOff ? `Dam olish kuni. Kelganlar: ${rep.totals.present}`
+        : `Keldi: ${rep.totals.present}, kechikdi: ${rep.totals.late}, kelmadi: ${rep.totals.absent}`,
       `Hali ichkarida: ${rep.totals.stillInside}`,
       `Tanilmagan urinishlar: ${rep.totals.failed}`,
     ];

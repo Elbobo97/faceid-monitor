@@ -13,6 +13,7 @@ export interface WebOptions {
   user: string;
   password: string;
   workStartMin: number;
+  workDays?: Set<number>;
   lateGraceMin: number;
   now?: () => Date;
 }
@@ -43,7 +44,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     const [from, to] = localDayRange(date);
     const excluded = new Set((await repo.listDevices()).filter((d) => !d.forAttendance).map((d) => d.id));
     return buildAttendance(date, await repo.events({ from, to }), await repo.listPersons(),
-      { workStartMin: o.workStartMin, graceMin: o.lateGraceMin, excludeDeviceIds: excluded });
+      { workStartMin: o.workStartMin, graceMin: o.lateGraceMin, workDays: o.workDays, excludeDeviceIds: excluded });
   }
 
   function parseDate(q: URLSearchParams): string {
@@ -100,6 +101,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       <form class="f" method="get"><label>Sana <input type="date" name="sana" value="${esc(date)}"></label>
         <button>Ko'rsatish</button>
         <a class="btn" href="/davomat.csv?sana=${esc(date)}">Excel (CSV) yuklab olish</a></form>
+      ${rep.dayOff ? `<p class="warn">Dam olish kuni: kechikish va kelmaganlar hisoblanmaydi.</p>` : ""}
       <div class="cards">
         <div class="card"><div class="n">${rep.totals.present}</div><div class="l">keldi</div></div>
         <div class="card"><div class="n warn">${rep.totals.late}</div><div class="l">kechikdi (${hhmm(o.workStartMin)} + ${o.lateGraceMin} daq)</div></div>
@@ -110,7 +112,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       <tbody>${rows || `<tr><td colspan="7" class="mut">Bu sanada o'tish yo'q</td></tr>`}</tbody></table>
       <h2>Kelmaganlar (${rep.absent.length})</h2>
       <table><thead><tr><th>Xodim</th><th>ID</th><th>Bo'lim</th></tr></thead>
-      <tbody>${absent || `<tr><td colspan="3" class="mut">Ro'yxatdagi hamma keldi yoki xodimlar ro'yxati hali yuklanmagan</td></tr>`}</tbody></table>`);
+      <tbody>${absent || `<tr><td colspan="3" class="mut">${rep.dayOff ? "Dam olish kuni" : "Ro'yxatdagi hamma keldi yoki xodimlar ro'yxati hali yuklanmagan"}</td></tr>`}</tbody></table>`);
   }
 
   async function eventsPage(q: URLSearchParams): Promise<string> {

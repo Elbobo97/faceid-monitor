@@ -57,6 +57,23 @@ export function parseHHMM(s: string): number {
   return Number(m[1]) * 60 + Number(m[2]);
 }
 
+/** "2026-12-28" -> 1. Hafta kuni: 1 dushanba ... 7 yakshanba. */
+export function weekday(date: string): number {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+}
+
+/** "1-6" yoki "1,2,3,6" -> ish kunlari to'plami (1 dushanba ... 7 yakshanba). */
+export function parseWorkDays(s: string): Set<number> {
+  const days = new Set<number>();
+  for (const part of s.split(",")) {
+    const m = /^\s*([1-7])(?:\s*-\s*([1-7]))?\s*$/.exec(part);
+    const a = Number(m?.[1]), b = Number(m?.[2] ?? m?.[1]);
+    if (!m || b < a) throw new Error(`WORK_DAYS: "1-6" yoki "1,2,3" ko'rinishida bo'lishi kerak (1 dushanba, 7 yakshanba), berilgani "${s}"`);
+    for (let d = a; d <= b; d++) days.add(d);
+  }
+  return days;
+}
+
 /** 125 daqiqa -> "2 soat 5 daq" */
 export function humanDuration(ms: number): string {
   const min = Math.round(ms / 60_000);

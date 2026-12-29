@@ -61,7 +61,7 @@ if (mode === "all" || mode === "worker") {
 if (mode === "all" || mode === "web") {
   if (!cfg.webPassword) console.warn("WEB_PASSWORD bo'sh: veb panel hech kimni kiritmaydi. .env da parol qo'ying.");
   createWebServer(repo, { port: cfg.webPort, user: cfg.webUser, password: cfg.webPassword,
-    workStartMin: cfg.workStartMin, lateGraceMin: cfg.lateGraceMin })
+    workStartMin: cfg.workStartMin, workDays: cfg.workDays, lateGraceMin: cfg.lateGraceMin })
     .listen(cfg.webPort, () => console.log(`Veb panel: http://0.0.0.0:${cfg.webPort}/`));
 }
 

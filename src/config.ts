@@ -1,7 +1,7 @@
 // Sozlamalar muhit o'zgaruvchilaridan (.env) va qurilmalar ro'yxati devices.json dan o'qiladi.
 
 import { readFileSync } from "node:fs";
-import { parseHHMM } from "./time.ts";
+import { parseHHMM, parseWorkDays } from "./time.ts";
 import type { DeviceConfig } from "./types.ts";
 
 export interface AppConfig {
@@ -16,6 +16,8 @@ export interface AppConfig {
   eventsIntervalSec: number;
   offlineAfterFails: number;
   workStartMin: number;
+  /** Ish kunlari: 1 dushanba ... 7 yakshanba. */
+  workDays: Set<number>;
   lateGraceMin: number;
   dailyReportMin: number | null;
   /** Birinchi ishga tushishda necha kun orqaga hodisalar tortiladi. */
@@ -47,6 +49,7 @@ export function loadConfig(): AppConfig {
     eventsIntervalSec: num("EVENTS_INTERVAL_SEC", 60, 5),
     offlineAfterFails: num("OFFLINE_AFTER_FAILS", 3, 1),
     workStartMin: parseHHMM(env("WORK_START") || "09:00"),
+    workDays: parseWorkDays(env("WORK_DAYS") || "1-6"),
     lateGraceMin: num("LATE_GRACE_MIN", 10, 0),
     dailyReportMin: env("DAILY_REPORT_TIME", "18:30") ? parseHHMM(env("DAILY_REPORT_TIME", "18:30")!) : null,
     backfillDays: num("BACKFILL_DAYS", 3, 0),
