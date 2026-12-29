@@ -106,7 +106,7 @@ test("Sozlamalar: tashkilot nomi, shifrlangan token, hisobot vaqti; .env qiymati
     const e = await effectiveSettings(p.admin, env);
     assert.deepEqual([e.orgName, e.telegramToken, e.telegramChatIds, e.dailyReportMin], ["Yangi nom", tok, ["-1001234567890", "55555"], 17 * 60 + 45]);
     const page = await (await fetch(p.base + "/sozlamalar", { headers: p.A })).text();
-    assert.match(page, /Yangi nom · Face ID/); assert.doesNotMatch(page, /AAEhBP0av28RaSiR/, "token sahifada ko'rinmaydi");
+    assert.ok(page.includes("<small>Yangi nom</small>"), "tashkilot nomi sarlavhada"); assert.doesNotMatch(page, /AAEhBP0av28RaSiR/, "token sahifada ko'rinmaydi");
     await p.post("/sozlamalar", { tashkilot: "", token: "", chatlar: "", hisobot_rejim: "yoq" });
     const e2 = await effectiveSettings(p.admin, env);
     assert.deepEqual([e2.orgName, e2.telegramToken, e2.dailyReportMin], ["Env nomi", tok, null], "bo'sh nom .env ga qaytadi, token saqlanib qoladi");
