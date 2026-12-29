@@ -378,6 +378,16 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
       await log("Telegram uzildi", l.name, `chat ${chat}`);
       return back(f.get("qayt") === "sozlama" ? "/sozlamalar" : "/telegram", true, `${l.name}: bot uzildi`);
     }
+
+    case "/holat/zaxira": {
+      need(can.settings(c.user));
+      const { Health } = await import("../health.ts");
+      if (!c.repo.backupTo || !c.o.dbFile) return back("/holat", false, "PostgreSQL ishlatilmoqda: zaxirani pg_dump bilan oling");
+      const h = new Health({ repo: c.repo, notifier: { send: async () => {} }, dbFile: c.o.dbFile, backupDir: c.o.backupDir });
+      const ok = await h.backupNow();
+      await log("Zaxira nusxa olindi", "baza", ok ? "qo'lda" : "xato");
+      return back("/holat", ok, ok ? "Zaxira nusxa olindi" : "Zaxira olinmadi, sababi jadvalda");
+    }
   }
   throw new Forbidden();
 }

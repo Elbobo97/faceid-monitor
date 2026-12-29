@@ -12,6 +12,7 @@ import { effectiveSettings, SettingsNotifier, type EnvSettings } from "./admin/s
 import { Admin } from "./admin/store.ts";
 import { makeAdapters, makeRepo } from "./build.ts";
 import { loadConfig } from "./config.ts";
+import { Health } from "./health.ts";
 import { Monitor } from "./monitor.ts";
 import { dailyText, TelegramBot } from "./telegram/bot.ts";
 import { localDate, localTime } from "./time.ts";
@@ -60,7 +61,10 @@ if (mode === "check") {
 await repo.syncDevices(devices);
 
 if (mode === "all" || mode === "worker") {
-  const monitor = new Monitor(repo, adapters, new SettingsNotifier(admin, env),
+  const notifier = new SettingsNotifier(admin, env);
+  // Kunlik zaxira (SQLite: data/zaxira, 30 kun) va disk nazorati.
+  const health = new Health({ repo, notifier, dbFile: cfg.databaseUrl ? null : cfg.dbFile, keepDays: Number(process.env.BACKUP_KEEP_DAYS) || 30 });
+  const monitor = new Monitor(repo, adapters, notifier,
     { ...cfg, summary: (date) => dailyText(repo, admin, date, new Date()) });
   // Telegram bot: xodimlar va rahbarlar davomatni bot orqali oladi (token Sozlamalarda yoki .env da).
   const bot = new TelegramBot({ repo, admin, env, builtinLogin: cfg.webUser });
@@ -85,6 +89,7 @@ if (mode === "all" || mode === "worker") {
       await reload();
       monitor.setDailyReportMin((await effectiveSettings(admin, env)).dailyReportMin);
       await monitor.checkStatusOnce(); await monitor.dailyReportIfDue();
+      await health.backupIfDue(); await health.checkDisk();
     } catch (e) { console.error("[holat]", e); } finally { busyS = false; }
   };
   const eventsTick = async () => {
@@ -102,8 +107,11 @@ if (mode === "all" || mode === "worker") {
 if (mode === "all" || mode === "web") {
   if (!cfg.webPassword) console.log("WEB_PASSWORD bo'sh: .env dagi zaxira administrator o'chiq, panelga foydalanuvchilar hisobi bilan kiriladi.");
   createWebServer(repo, { port: cfg.webPort, orgName: cfg.orgName, user: cfg.webUser, password: cfg.webPassword,
-    workStartMin: cfg.workStartMin, workEndMin: cfg.workEndMin, workDays: cfg.workDays, lateGraceMin: cfg.lateGraceMin, env })
+    workStartMin: cfg.workStartMin, workEndMin: cfg.workEndMin, workDays: cfg.workDays, lateGraceMin: cfg.lateGraceMin, env,
+    dbFile: cfg.databaseUrl ? null : cfg.dbFile })
     .listen(cfg.webPort, () => console.log(`Veb panel: http://0.0.0.0:${cfg.webPort}/`));
 }
+
+await repo.putDoc("runtime", { startedAt: new Date().toISOString(), mode, pid: process.pid, node: process.version, port: cfg.webPort });
 
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, async () => { await repo.close(); process.exit(0); });

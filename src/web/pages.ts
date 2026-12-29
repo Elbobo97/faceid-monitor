@@ -1,6 +1,7 @@
 // Panel sahifalari (faqat o'qish). O'zgartiruvchi amallar actions.ts da.
 
 import { toConfig } from "../admin/devices.ts";
+import { httpScan, localNetworks, parseRange, sadpScan, type FoundDevice } from "../discover.ts";
 import { PERMS, type RolePerms } from "../admin/perms.ts";
 import { effectiveSettings, type EnvSettings } from "../admin/settings.ts";
 import type { Admin, Person } from "../admin/store.ts";
@@ -9,6 +10,7 @@ import {
   absentStreaks, buildJournal, dateRange, deptRating, personTotals, shiftDate, STATUS_CODE, STATUS_NAMES,
   type DayJournal, type DayStatus, type JournalRow,
 } from "../journal.ts";
+import { diskFree, listBackups, type BackupInfo } from "../health.ts";
 import type { Repo } from "../repo/types.ts";
 import { botLinks } from "../telegram/bot.ts";
 import { humanDuration, localDate, localDayRange, localTime } from "../time.ts";
@@ -28,6 +30,9 @@ export interface WebOptions {
   now?: () => Date;
   /** .env dagi Telegram va hisobot sozlamalari (paneldagi qiymat ustun turadi). */
   env?: Partial<EnvSettings>;
+  /** Tizim holati sahifasi uchun: SQLite fayli (PostgreSQL bo'lsa yo'q) va zaxira papkasi. */
+  dbFile?: string | null;
+  backupDir?: string;
 }
 
 export interface Ctx {
@@ -120,7 +125,7 @@ export async function devicesPage(c: Ctx): Promise<string> {
       <div class="card"><div class="n ${off ? "bad" : ""}">${off}</div><div class="l">o'chiq terminal</div></div>
       <div class="card"><div class="n">${active.length}</div><div class="l">nazoratdagi terminal</div></div>
     </div>
-    ${can.editDevices(c.user) ? `<p><a class="btn" href="/qurilma">+ Qurilma qo'shish</a> <span class="small mut">Tahrirlash uchun terminal nomini bosing.</span></p>` : ""}
+    ${can.editDevices(c.user) ? `<p class="f"><a class="btn" href="/qurilma">+ Qurilma qo'shish</a><a class="btn ghost" href="/qurilmalar/qidirish">Tarmoqdan qidirish</a> <span class="small mut">Tahrirlash uchun terminal nomini bosing.</span></p>` : ""}
     ${devicesTable(devices.filter((d) => d.enabled || c.q.get("hammasi") === "1"), c.now, true, can.editDevices(c.user))}
     ${devices.some((d) => !d.enabled) && c.q.get("hammasi") !== "1" ? `<p class="small"><a href="/qurilmalar?hammasi=1">Ro'yxatdan olib tashlangan qurilmalarni ham ko'rsatish</a></p>` : ""}
     <h2>Holat o'zgarishlari</h2>
@@ -617,7 +622,8 @@ export async function deviceEditPage(c: Ctx): Promise<string | null> {
   const list = (await c.admin.storedDevices()) ?? [];
   const d = code ? list.find((x) => x.code === code) : null;
   if (code && !d) return null;
-  const v = d ? toConfig(d) : null;
+  const pre = !d ? { name: c.q.get("nom") ?? "", host: c.q.get("host") ?? "", port: Number(c.q.get("port")) || 80 } : null;
+  const v = d ? toConfig(d) : pre ? { name: pre.name, host: pre.host, port: pre.port } as Partial<ReturnType<typeof toConfig>> : null;
   const row = d ? (await c.repo.listDevices()).find((x) => x.code === d.code) : null;
   const nextCode = `FT-${list.length + 1}`;
   const dir = v?.direction ?? "IN";
@@ -707,3 +713,96 @@ export async function telegramPage(c: Ctx): Promise<string> {
     <table><thead><tr><th>Ism</th><th>Ulangan</th><th>Xabarlar</th><th></th></tr></thead><tbody>${mine.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${esc(l.linkedAt.slice(0, 10))}</td><td>${l.notify ? "yoqilgan" : "—"}</td>
       <td><form method="post" action="/telegram/uzish" style="margin:0"><input type="hidden" name="chat" value="${l.chatId}"><button class="danger">Uzish</button></form></td></tr>`).join("") || `<tr><td colspan="4" class="mut">Ulanmagan</td></tr>`}</tbody></table>`);
 }
+
+// ---------- Tarmoqdan qidirish ----------
+
+export async function discoverPage(c: Ctx): Promise<string> {
+  const nets = localNetworks();
+  const rangeIn = (c.q.get("oraliq") ?? "").trim();
+  const mode = c.q.get("usul");
+  const known = new Map(((await c.admin.storedDevices()) ?? []).map((d) => [d.host, d]));
+  let found: FoundDevice[] | null = null, err: string | null = null, took = 0;
+  if (mode === "sadp" || mode === "oraliq") {
+    const t0 = Date.now();
+    if (mode === "sadp") found = await sadpScan(3000);
+    else {
+      const ips = parseRange(rangeIn);
+      if (typeof ips === "string") err = ips;
+      else found = await httpScan(ips, { port: Number(c.q.get("port")) || 80 });
+    }
+    took = Math.round((Date.now() - t0) / 100) / 10;
+    await c.admin.log(c.user.login, "Tarmoqdan qurilma qidirildi", mode === "sadp" ? "SADP" : rangeIn, err ?? `${found?.length ?? 0} ta topildi`);
+  }
+  const sug = nets.map((n) => n.address.replace(/\.\d+$/, ".0/24"));
+  const rows = (found ?? []).map((d) => {
+    const k = known.get(d.ip);
+    const kind = d.accessTerminal === true ? `<span class="pill ok">Face ID / kirish terminali</span>` : d.accessTerminal === false ? `<span class="pill mut">kamera yoki NVR</span>` : `<span class="pill mut">ISAPI qurilma</span>`;
+    const add = k ? `<a href="/qurilma?kod=${encodeURIComponent(k.code)}">qo'shilgan: ${esc(k.name)}</a>`
+      : d.activated === false ? `<span class="warn small">faollashtirilmagan: avval SADP Tool yoki iVMS-4200 da parol qo'ying</span>`
+      : `<a class="btn" href="/qurilma?host=${encodeURIComponent(d.ip)}&port=${d.httpPort}&nom=${encodeURIComponent(d.model ?? "")}">Qo'shish</a>`;
+    return `<tr><td class="num"><b>${esc(d.ip)}</b>${d.httpPort !== 80 ? `<span class="mut">:${d.httpPort}</span>` : ""}</td><td>${esc(d.model ?? "—")}<div class="small mut">${esc(d.serial ?? "")}</div></td>
+      <td>${kind}</td><td class="small mut">${esc(d.mac ?? "")}</td><td>${add}</td></tr>`;
+  }).join("");
+  return render(c, "Tarmoqdan qurilma qidirish", "/qurilmalar", `
+    <div class="box"><h2>1. Shu tarmoqda (SADP)</h2>
+      <p class="small mut" style="margin-top:0">Hikvision'ning o'z qidiruv usuli. Bu kompyuter ulangan tarmoq ichidagi hamma Hikvision qurilmalarini 3 soniyada topadi: model, seriya raqami, faollashtirilganmi.
+      Boshqa VLAN'dagi qurilmalar bu usulda ko'rinmaydi.${nets.length ? ` Tarmoq kartalari: ${nets.map((n) => `${esc(n.name)} ${esc(n.address)}`).join(", ")}.` : ""}</p>
+      <form method="get" style="margin:0"><input type="hidden" name="usul" value="sadp"><button>Qidirish</button></form></div>
+    <div class="box"><h2>2. IP oralig'i bo'yicha</h2>
+      <p class="small mut" style="margin-top:0">Terminallar boshqa VLAN'da bo'lsa: ularning tarmog'ini yozing. Har bir manzilning 80-portiga ISAPI so'rovi yuboriladi (login qilinmaydi). Faqat ichki manzillar, ko'pi bilan 1024 ta.</p>
+      <form class="f" method="get" style="margin:0"><input type="hidden" name="usul" value="oraliq">
+        <input name="oraliq" value="${esc(rangeIn || sug[0] || "192.168.1.0/24")}" style="min-width:240px" list="tarmoqlar" required>
+        <datalist id="tarmoqlar">${sug.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+        <label>Port <input name="port" type="number" min="1" max="65535" value="${esc(c.q.get("port") ?? "80")}" style="width:90px"></label><button>Tekshirish</button></form></div>
+    ${err ? `<div class="notice bad">${esc(err)}</div>` : ""}
+    ${found ? `<h2>Natija: ${found.length} ta qurilma <span class="small mut">${took} soniya</span></h2>
+      <table><thead><tr><th>IP</th><th>Model</th><th>Turi</th><th>MAC</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="5" class="mut">Hech narsa topilmadi. Terminal yoqilganini, shu tarmoqqa ulanganini va 80-port yopilmaganini tekshiring.</td></tr>`}</tbody></table>
+      <p class="small mut">"Qo'shish" bosilganda IP va model to'ldirilgan forma ochiladi: terminaldagi monitor foydalanuvchisining login va parolini kiritib, "Ulanishni tekshirish" ni bosing.</p>` : ""}`);
+}
+
+// ---------- Tizim holati ----------
+
+const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
+const mb = (b: number) => `${(b / 1024 ** 2).toFixed(1)} MB`;
+
+export async function systemPage(c: Ctx): Promise<string> {
+  const { existsSync, statSync, readFileSync } = await import("node:fs");
+  const { resolve } = await import("node:path");
+  const pkg = (() => { try { return JSON.parse(readFileSync("package.json", "utf8")).version as string; } catch { return "?"; } })();
+  const rt = await c.repo.getDoc<{ startedAt: string; node: string; port: number }>("runtime");
+  const last = await c.repo.getDoc<BackupInfo>("lastBackup");
+  const dbFile = c.o.dbFile ? resolve(c.o.dbFile) : null;
+  const dbSize = dbFile && existsSync(dbFile) ? statSync(dbFile).size : null;
+  const disk = diskFree(dbFile ? resolve(dbFile, "..") : ".");
+  const backupDir = resolve(c.o.backupDir ?? "./data/zaxira");
+  const backups = listBackups(backupDir);
+  const devices = (await c.repo.listDevices()).filter((d) => d.enabled);
+  const lastEvent = devices.reduce<Date | null>((m, d) => (d.lastEventAt && (!m || d.lastEventAt > m) ? d.lastEventAt : m), null);
+  const eff = await effectiveSettings(c.admin, c.env);
+  const bot = await c.repo.getDoc<{ username: string }>("botInfo");
+  const ok = (b: boolean) => (b ? `<span class="pill ok">joyida</span>` : `<span class="pill bad">e'tibor</span>`);
+  const hoursSince = (d: Date | null) => (d ? (c.now.getTime() - d.getTime()) / 3600_000 : Infinity);
+  const backupOk = !dbFile || (!!last?.ok && hoursSince(new Date(last.at)) < 36);
+  const diskOk = !disk || disk.free > 2 * 1024 ** 3;
+  const rows: [string, string, boolean | null][] = [
+    ["Versiya", `faceid-monitor ${esc(pkg)} · Node.js ${esc(rt?.node ?? process.version)}`, null],
+    ["Ishlayapti", rt ? `${dt(new Date(rt.startedAt))} dan beri (${humanDuration(c.now.getTime() - new Date(rt.startedAt).getTime())})` : "—", null],
+    ["Panel manzili", `port ${esc(rt?.port ?? c.o.port)} · shu kompyuterda <a href="http://localhost:${esc(rt?.port ?? c.o.port)}/">http://localhost:${esc(rt?.port ?? c.o.port)}/</a>`, null],
+    ["Baza", dbFile ? `SQLite · ${esc(dbFile)}${dbSize != null ? ` · ${mb(dbSize)}` : ""}` : "PostgreSQL", null],
+    ["Diskda bo'sh joy", disk ? `${gb(disk.free)} / ${gb(disk.total)}` : "aniqlab bo'lmadi", diskOk],
+    ["Oxirgi zaxira nusxa", !dbFile ? "PostgreSQL: pg_dump bilan oling" : last ? `${esc(last.at.replace("T", " "))} · ${last.ok ? mb(last.bytes) : `<span class="bad">xato: ${esc(last.error ?? "")}</span>`}` : "hali olinmagan (har kuni 02:30 da olinadi)", dbFile ? backupOk : null],
+    ["Zaxira papkasi", `${esc(backupDir)} · ${backups.length} ta nusxa (oxirgi 30 kun saqlanadi)`, null],
+    ["Terminallar", `${devices.filter((d) => d.state === "ONLINE").length} / ${devices.length} ishlayapti`, devices.every((d) => d.state !== "OFFLINE")],
+    ["Oxirgi o'tish", lastEvent ? `${dt(lastEvent)} (${humanDuration(c.now.getTime() - lastEvent.getTime())} oldin)` : "hali yo'q", devices.length ? hoursSince(lastEvent) < 72 : null],
+    ["Telegram", eff.telegramToken ? `${bot ? `@${esc(bot.username)}` : "token bor"}${eff.telegramChatIds.length ? ` · ogohlantirishlar: ${esc(eff.telegramChatIds.join(", "))}` : " · ogohlantirish chati kiritilmagan"}` : "sozlanmagan", null],
+  ];
+  return render(c, "Tizim holati", "/holat", `
+    <table><tbody>${rows.map(([k, v, s]) => `<tr><td style="width:220px" class="mut">${k}</td><td>${v}</td><td style="width:110px">${s == null ? "" : ok(s)}</td></tr>`).join("")}</tbody></table>
+    ${dbFile ? `<div class="box"><h2>Zaxira nusxalar</h2>
+      <form method="post" action="/holat/zaxira" class="f"><button>Hozir zaxira olish</button><a class="btn ghost" href="/zaxira">Hozirgi bazani yuklab olish</a></form>
+      <table><thead><tr><th>Fayl</th><th>Hajmi</th><th>Vaqti</th></tr></thead><tbody>${backups.slice(0, 10).map((b) => `<tr><td>${esc(b.name)}</td><td class="num">${mb(b.bytes)}</td><td class="num">${dt(b.at)}</td></tr>`).join("") || `<tr><td colspan="3" class="mut">Hali yo'q</td></tr>`}</tbody></table>
+      <p class="small mut" style="margin:0">Tiklash: tizimni to'xtating, kerakli faylni <code>data\\faceid.db</code> o'rniga ko'chiring, qayta ishga tushiring. Kompyuter buzilishiga qarshi zaxira papkasini vaqti-vaqti bilan boshqa diskka yoki flesh-diskka ham ko'chiring.</p></div>` : ""}
+    <p class="small mut">Kunlik zaxira olinmasa yoki diskda 2 GB dan kam joy qolsa, Sozlamalardagi Telegram chatiga xabar boradi.</p>`);
+}
+

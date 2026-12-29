@@ -1,5 +1,5 @@
 # Tizimni Windows yonganda o'zi ishga tushadigan qiladi (Task Scheduler). Administrator huquqi kerak.
-param([switch]$Remove)
+param([switch]$Remove, [int]$Port = 0)
 $ErrorActionPreference = "Stop"
 $task = "FaceIdMonitor"
 $rule = "FaceIdMonitor panel"
@@ -16,7 +16,7 @@ if ($Remove) {
 }
 
 $root = Split-Path -Parent $PSScriptRoot
-$node = (Get-Command node.exe).Source
+$node = if (Test-Path "$root\node\node.exe") { "$root\node\node.exe" } else { (Get-Command node.exe).Source }
 if (-not (Test-Path "$root\node_modules")) { Write-Host "Avval ORNATISH.bat ni ishga tushiring."; exit 1 }
 New-Item -ItemType Directory -Force "$root\logs" | Out-Null
 
@@ -31,9 +31,10 @@ Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settin
 Start-ScheduledTask -TaskName $task
 Write-Host "Avtostart yoqildi va tizim ishga tushdi. Jurnal: $root\logs\faceid.log"
 
+if ($Port -eq 0) { $m = Select-String -Path "$root\.env" -Pattern "^WEB_PORT\s*=\s*(\d+)" -ErrorAction SilentlyContinue; $Port = if ($m) { [int]$m.Matches[0].Groups[1].Value } else { 8090 } }
 $a = Read-Host "Panel tarmoqdagi boshqa kompyuterlardan ham ochilsinmi? (ha/yo'q)"
 if ($a -match "^h") {
   Remove-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue
-  New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort 8090 -Action Allow -Profile Domain,Private | Out-Null
-  Write-Host "8090-port ichki (Domain, Private) tarmoq uchun ochildi."
+  New-NetFirewallRule -DisplayName $rule -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow -Profile Domain,Private | Out-Null
+  Write-Host "$Port-port ichki (Domain, Private) tarmoq uchun ochildi."
 }

@@ -160,7 +160,7 @@ export function navGroups(user: SessionUser | null | undefined): NavGroup[] {
       can.leaves(user) && ["/tatillar", "Ta'til va bayramlar"]]),
     g("Qurilmalar", [can.devices(user) && ["/qurilmalar", "Terminallar"], can.devices(user) && ["/hodisalar", "Hodisalar jurnali"]]),
     g("Tizim", [can.settings(user) && ["/sozlamalar", "Sozlamalar"], can.users(user) && ["/foydalanuvchilar", "Foydalanuvchilar"],
-      can.users(user) && ["/ruxsatlar", "Ruxsatlar"], can.audit(user) && ["/audit", "Audit jurnali"]]),
+      can.users(user) && ["/ruxsatlar", "Ruxsatlar"], can.audit(user) && ["/audit", "Audit jurnali"], can.settings(user) && ["/holat", "Tizim holati"]]),
   ].filter((x) => x.items.length);
 }
 

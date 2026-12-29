@@ -1,6 +1,6 @@
 {
   "name": "faceid-monitor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Face ID terminallari holati va kirish-chiqish davomati (Hikvision ISAPI)",
   "type": "module",
@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "setup": "tsx src/setup.ts",
-    "init": "tsx src/init.ts"
+    "init": "tsx src/init.ts",
+    "paket": "tsx scripts/paket.ts"
   },
   "dependencies": {
     "pg": "^8.13.1",

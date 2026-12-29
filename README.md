@@ -37,10 +37,20 @@ Face ID terminallar (Hikvision, ISAPI, port 80)
 
 ## Yangi tashkilotga o'rnatish: qisqacha
 
+To'liq qo'llanma (bormasdan oldingi ro'yxat, qadamlar, tekshirish, muammolar): [docs/qollanma.html](docs/qollanma.html). U paket ichida `QOLLANMA.html` bo'lib ham boradi.
+
+### Internetsiz paket
+
+O'z kompyuteringizda bir marta `npm run paket` buyrug'ini bering. `dist\faceid-monitor-<versiya>-windows.zip` (taxminan 37 MB) paydo bo'ladi: ichida dastur, Node.js va kerakli paketlar bor, shaxsiy ma'lumot va sozlama yo'q. Uni flesh-diskda olib borasiz: tashkilot kompyuterida internet ham, Node.js o'rnatish ham kerak emas.
+
+Yangi versiyaga o'tish: yangi paketni boshqa papkaga oching va `YANGILASH.bat` ni bosing. U tizimni to'xtatadi, bazaning zaxirasini oladi, dastur fayllarini almashtiradi va qayta ishga tushiradi. `.env`, `data`, `secret.key` va `logs` ga tegmaydi.
+
+### Qadamlar
+
 1. Terminallarda alohida `monitor` foydalanuvchisini oching (yuqoridagi bo'lim).
 2. Loyiha papkasini tizim turadigan kompyuterga ko'chiring va **`ORNATISH.bat`** ni oching.
 3. Brauzerda **o'rnatish ustasi** ochiladi: tashkilot nomi, turi (idora, o'quv yurti, ishlab chiqarish, tibbiyot), ish vaqti, dam olish kunlari, bo'limlar va administrator hisobi.
-4. **Qurilmalar** sahifasida terminallarni qo'shing va "Ulanishni tekshirish" ni bosing.
+4. **Qurilmalar → Tarmoqdan qidirish**: shu tarmoqdagi terminallar SADP orqali o'zi topiladi, boshqa VLAN'dagilar IP oralig'i bilan. "Qo'shish" → monitor login va paroli → "Ulanishni tekshirish".
 5. Xodimlar terminallardan o'zi tushadi. **Xodimlar** sahifasida ularga bo'lim bering, **Foydalanuvchilar** sahifasida rahbarlarga hisob oching.
 6. Telegram kerak bo'lsa: **Sozlamalar** da bot tokenini kiriting (quyida "Telegram bot").
 
@@ -182,6 +192,7 @@ Sahifalar:
 - **Qurilmalar:** terminal qo'shish, tahrirlash, "Ulanishni tekshirish", ro'yxatdan olib tashlash (parol bazada shifrlangan).
 - **Sozlamalar:** tashkilot nomi, Telegram bot tokeni va chatlar, kunlik hisobot vaqti, "Sinov xabarini yuborish". Bo'sh qoldirilgan qiymat `.env` dan olinadi. Port, baza va asosiy ish vaqti `.env` da qoladi.
 - **Ruxsatlar:** rollar va oynalar jadvali.
+- **Tizim holati:** versiya, qancha vaqtdan beri ishlayapti, diskda bo'sh joy, oxirgi zaxira, terminallar, oxirgi o'tish. Har kuni 02:30 da baza `data\zaxira` ga avtomatik nusxalanadi (30 kunligi saqlanadi, `BACKUP_KEEP_DAYS`). Zaxira olinmasa yoki diskda 2 GB dan kam joy qolsa, Telegram'ga xabar boradi.
 - **Audit jurnali:** kim qachon kirdi, kim nimani o'zgartirdi va qaysi hisobotni yuklab oldi.
 
 Hech bir terminaldan o'tish yozilmagan o'tgan kun (tizim hali ishlamagan yoki hamma terminallar o'chiq bo'lgan) hisobga olinmaydi, aks holda hamma "kelmadi" bo'lib chiqardi.
@@ -236,6 +247,10 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 | `src/journal.ts` | Davomat jurnali: kun holatlari, smena, ta'til, bayram, tabel va reyting |
 | `src/telegram/bot.ts` | Telegram bot: kod bilan ulash, /men, /oy, /bugun ..., kirdi-chiqdi xabarlari |
 | `src/web/setup-wizard.ts`, `src/init.ts`, `ORNATISH.bat` | O'rnatish ustasi va Windows'da bir tugmali o'rnatish |
+| `scripts/paket.ts`, `YANGILASH.bat`, `windows/yangilash.ps1` | Internetsiz paket va yangilash |
+| `src/discover.ts` | Tarmoqdan terminal qidirish (SADP va IP oralig'i) |
+| `src/health.ts` | Kunlik zaxira, disk nazorati |
+| `docs/qollanma.html` | O'rnatuvchi uchun qo'llanma |
 | `src/admin/` | Bo'limlar, smenalar, ta'tillar, xodim kartalari, foydalanuvchilar, ruxsatlar, qurilmalar, sozlamalar, shifrlash |
 | `src/repo/sqlite.ts` | SQLite bazasi (odatiy) |
 | `src/repo/pg.ts`, `sql/schema.sql` | PostgreSQL jadvallari va so'rovlar |

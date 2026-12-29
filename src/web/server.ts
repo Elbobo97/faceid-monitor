@@ -17,7 +17,7 @@ import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, type SessionUser } 
 import { loginPage, nav, page, PANEL_CSS } from "./html.ts";
 import { SetupWizard } from "./setup-wizard.ts";
 import {
-  auditPage, dashboardPage, deviceEditPage, devicesPage, permsPage, settingsPage, telegramPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
+  auditPage, dashboardPage, deviceEditPage, devicesPage, discoverPage, systemPage, permsPage, settingsPage, telegramPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
   parseDate, parsePeriod, peoplePage, personEditPage, reportsPage, shiftsPage, tabelCsv, tabelPage, usersPage,
   type Ctx, type WebOptions,
 } from "./pages.ts";
@@ -202,11 +202,13 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         const p = await deviceEditPage(c);
         return p ? html(p) : redirect("/qurilmalar?xato=Qurilma+topilmadi");
       }
+      case "/qurilmalar/qidirish": return can.editDevices(user) ? html(await discoverPage(c)) : deny();
       case "/hodisalar": return can.devices(user) ? html(await eventsPage(c)) : deny();
       case "/sozlamalar": return can.settings(user) ? html(await settingsPage(c)) : deny();
       case "/foydalanuvchilar": return can.users(user) ? html(await usersPage(c)) : deny();
       case "/ruxsatlar": return can.users(user) ? html(await permsPage(c)) : deny();
       case "/audit": return can.audit(user) ? html(await auditPage(c)) : deny();
+      case "/holat": return can.settings(user) ? html(await systemPage(c)) : deny();
       case "/zaxira": {
         if (!can.users(user)) return deny();
         if (!repo.backupTo) return html(page("Zaxira nusxa", "/sozlamalar", `<p>PostgreSQL bazasi ishlatilmoqda: zaxira nusxani serverda <code>docker compose exec db pg_dump -U faceid faceid &gt; zaxira.sql</code> bilan oling.</p>`, { org, user }));
