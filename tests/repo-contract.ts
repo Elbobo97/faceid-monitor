@@ -43,4 +43,18 @@ export async function checkRepo(repo: Repo) {
   assert.deepEqual((await repo.listPersons()).map((p) => p.active), [true, false]);
   await repo.setPersonsOnTerminal(["1001", "1002"]);
   assert.deepEqual((await repo.listPersons()).map((p) => p.active), [true, true]);
+
+  // Boshqaruv hujjatlari va audit
+  assert.equal(await repo.getDoc("departments"), null);
+  await repo.putDoc("departments", [{ id: "a", name: "Buxgalteriya" }]);
+  await repo.putDoc("departments", [{ id: "a", name: "Buxgalteriya" }, { id: "b", name: "Kafedra" }]);
+  assert.deepEqual(await repo.getDoc("departments"), [{ id: "a", name: "Buxgalteriya" }, { id: "b", name: "Kafedra" }]);
+  await repo.appendAudit({ at: t, actor: "admin", action: "Kirdi", object: "panel", detail: null, ip: "127.0.0.1" });
+  await repo.appendAudit({ at: new Date(t.getTime() + 1000), actor: "kadrlar", action: "Bo'lim qo'shildi", object: "Kafedra", detail: "x", ip: null });
+  const au = await repo.audit({});
+  assert.deepEqual(au.map((a) => a.actor), ["kadrlar", "admin"], "yangisi birinchi");
+  assert.equal((await repo.audit({ actor: "admin" })).length, 1);
+  assert.equal((await repo.audit({ q: "Kafedra" }))[0].actor, "kadrlar");
+  assert.equal((await repo.audit({ from: new Date(t.getTime() + 500) })).length, 1);
 }
+

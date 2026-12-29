@@ -1,0 +1,247 @@
+// Paneldagi o'zgartiruvchi amallar (POST). Har biri ruxsatni tekshiradi, audit jurnaliga yozadi
+// va qayerga qaytishni (xabar bilan) aytadi.
+
+import { DEFAULT_SHIFT_ID, hashPassword, newId } from "../admin/store.ts";
+import { ROLE_NAMES, type Role, type Shift, type User } from "../admin/types.ts";
+import { parseHHMM } from "../time.ts";
+import { can } from "./auth.ts";
+import type { Ctx } from "./pages.ts";
+
+export class Forbidden extends Error {}
+
+const back = (path: string, ok: boolean, text: string) => {
+  const [p, q = ""] = path.split("?");
+  const s = new URLSearchParams(q);
+  s.set(ok ? "xabar" : "xato", text);
+  return `${p}?${s}`;
+};
+
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(new Date(`${s}T00:00:00Z`).getTime());
+const clean = (s: string | null, max = 120) => (s ?? "").trim().replace(/\s+/g, " ").slice(0, max);
+const ROLES: Role[] = ["admin", "kadrlar", "rahbar", "kuzatuvchi", "xodim"];
+
+export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: string): Promise<string> {
+  const a = c.admin;
+  const log = (action: string, object: string, detail?: string) => a.log(c.user.login, action, object, detail, ip);
+  const need = (ok: boolean) => { if (!ok) throw new Forbidden(); };
+  const amal = f.get("amal") ?? "";
+
+  switch (path) {
+    case "/bolim": {
+      need(can.editPeople(c.user));
+      const list = await a.departments();
+      const nom = clean(f.get("nom"), 120);
+      if (amal === "qosh") {
+        if (!nom) return back("/xodimlar", false, "Bo'lim nomi bo'sh");
+        if (list.some((d) => d.name.toLowerCase() === nom.toLowerCase())) return back("/xodimlar", false, "Bunday bo'lim bor");
+        const d = { id: newId(), name: nom };
+        await a.saveDepartments([...list, d].sort((x, y) => x.name.localeCompare(y.name)));
+        await log("Bo'lim qo'shildi", nom);
+        return back("/xodimlar", true, `"${nom}" bo'limi qo'shildi`);
+      }
+      const d = list.find((x) => x.id === f.get("id"));
+      if (!d) return back("/xodimlar", false, "Bo'lim topilmadi");
+      if (amal === "nom" && nom) {
+        await log("Bo'lim nomi o'zgardi", d.name, `→ ${nom}`);
+        d.name = nom;
+        await a.saveDepartments(list);
+        return back("/xodimlar", true, "Saqlandi");
+      }
+      if (amal === "ochir") {
+        await a.saveDepartments(list.filter((x) => x.id !== d.id));
+        const ds = await a.deptShifts(); delete ds[d.id]; await a.saveDeptShifts(ds);
+        for (const p of (await a.profiles()).values()) if (p.departmentId === d.id) await a.saveProfile({ ...p, departmentId: null });
+        await log("Bo'lim o'chirildi", d.name);
+        return back("/xodimlar", true, `"${d.name}" o'chirildi`);
+      }
+      return back("/xodimlar", false, "Noma'lum amal");
+    }
+
+    case "/xodim/yangi": {
+      need(can.editPeople(c.user));
+      const id = clean(f.get("id"), 32), ism = clean(f.get("ism"));
+      if (!/^[A-Za-z0-9_-]{1,32}$/.test(id) || !ism) return back("/xodimlar", false, "ID va F.I.Sh to'g'ri kiritilmagan");
+      if ((await a.people()).some((p) => p.employeeNo === id)) return back("/xodimlar", false, `ID ${id} allaqachon bor`);
+      const dept = f.get("bolim") || null;
+      await a.saveProfile({ employeeNo: id, name: ism, departmentId: dept && (await a.departments()).some((d) => d.id === dept) ? dept : null, position: clean(f.get("lavozim")) });
+      await log("Xodim qo'shildi", `${ism} (${id})`);
+      return back(`/xodim?id=${encodeURIComponent(id)}`, true, "Xodim qo'shildi");
+    }
+
+    case "/xodim": {
+      need(can.editPeople(c.user));
+      const id = f.get("id") ?? "";
+      const p = (await a.people()).find((x) => x.employeeNo === id);
+      if (!p) return back("/xodimlar", false, "Xodim topilmadi");
+      const depts = await a.departments(), shifts = await a.shifts();
+      const dept = f.get("bolim") || null, shift = f.get("smena") || null;
+      const next = {
+        employeeNo: id,
+        name: clean(f.get("ism")) || undefined,
+        departmentId: dept && depts.some((d) => d.id === dept) ? dept : null,
+        position: clean(f.get("lavozim")),
+        shiftId: shift && shifts.some((s) => s.id === shift) ? shift : null,
+        dismissed: f.get("boshagan") === "1",
+        noTracking: f.get("yuritilmaydi") === "1",
+      };
+      const changes: string[] = [];
+      if (next.departmentId !== p.departmentId) changes.push(`bo'lim: ${depts.find((d) => d.id === next.departmentId)?.name ?? "—"}`);
+      if (next.position !== p.position) changes.push(`lavozim: ${next.position || "—"}`);
+      if (next.shiftId !== p.shiftId) changes.push(`smena: ${shifts.find((s) => s.id === next.shiftId)?.name ?? "bo'lim bo'yicha"}`);
+      if (next.dismissed !== p.dismissed) changes.push(next.dismissed ? "ishdan bo'shadi" : "ishga qaytdi");
+      if (next.noTracking !== p.noTracking) changes.push(next.noTracking ? "davomat yuritilmaydi" : "davomat yuritiladi");
+      if (next.name && next.name !== p.name) changes.push(`ism: ${next.name}`);
+      await a.saveProfile(next);
+      await log("Xodim kartasi o'zgardi", `${p.name} (${id})`, changes.join("; ") || "o'zgarish yo'q");
+      return back(`/xodim?id=${encodeURIComponent(id)}`, true, "Saqlandi");
+    }
+
+    case "/smena": {
+      need(can.editPeople(c.user));
+      const list = await a.shifts();
+      const id = f.get("id") ?? "";
+      if (amal === "ochir") {
+        if (id === DEFAULT_SHIFT_ID) return back("/smenalar", false, "Asosiy smenani o'chirib bo'lmaydi");
+        const s = list.find((x) => x.id === id);
+        if (!s) return back("/smenalar", false, "Smena topilmadi");
+        await a.saveShifts(list.filter((x) => x.id !== id));
+        const ds = await a.deptShifts();
+        for (const k of Object.keys(ds)) if (ds[k] === id) delete ds[k];
+        await a.saveDeptShifts(ds);
+        for (const p of (await a.profiles()).values()) if (p.shiftId === id) await a.saveProfile({ ...p, shiftId: null });
+        await log("Smena o'chirildi", s.name);
+        return back("/smenalar", true, `"${s.name}" o'chirildi`);
+      }
+      let s: Shift;
+      try {
+        const sat = f.get("shanba")?.trim();
+        const grace = f.get("ruxsat")?.trim();
+        s = {
+          id: id || newId(), name: clean(f.get("nom"), 60),
+          startMin: parseHHMM(f.get("boshi") ?? ""), endMin: parseHHMM(f.get("oxiri") ?? ""),
+          saturdayEndMin: sat ? parseHHMM(sat) : null,
+          daysOff: f.getAll("dam").map(Number).filter((d) => d >= 1 && d <= 7),
+          graceMin: grace ? Math.min(180, Math.max(0, Math.round(Number(grace)) || 0)) : null,
+        };
+      } catch { return back("/smenalar", false, "Vaqt HH:MM ko'rinishida bo'lishi kerak"); }
+      if (!s.name) return back("/smenalar", false, "Smena nomi bo'sh");
+      if (s.startMin === s.endMin) return back("/smenalar", false, "Boshlanish va tugash bir xil bo'lmasin");
+      if (s.daysOff.length === 7) return back("/smenalar", false, "Hafta kunlarining hammasi dam olish bo'lmasin");
+      const exists = list.some((x) => x.id === s.id);
+      await a.saveShifts(exists ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s]);
+      await log(exists ? "Smena o'zgardi" : "Smena yaratildi", s.name,
+        `${String(Math.floor(s.startMin / 60)).padStart(2, "0")}:${String(s.startMin % 60).padStart(2, "0")}-${String(Math.floor(s.endMin / 60)).padStart(2, "0")}:${String(s.endMin % 60).padStart(2, "0")}, dam: ${s.daysOff.join(",")}`);
+      return back("/smenalar", true, "Saqlandi");
+    }
+
+    case "/smena/bolim": {
+      need(can.editPeople(c.user));
+      const dept = (await a.departments()).find((d) => d.id === f.get("bolim"));
+      if (!dept) return back("/smenalar", false, "Bo'lim topilmadi");
+      const shift = (await a.shifts()).find((s) => s.id === f.get("smena"));
+      const ds = await a.deptShifts();
+      if (shift && shift.id !== DEFAULT_SHIFT_ID) ds[dept.id] = shift.id; else delete ds[dept.id];
+      await a.saveDeptShifts(ds);
+      await log("Bo'limga smena biriktirildi", dept.name, shift?.name ?? "Asosiy");
+      return back("/smenalar", true, `${dept.name}: ${shift?.name ?? "Asosiy"}`);
+    }
+
+    case "/tatil": {
+      need(can.editPeople(c.user));
+      const list = await a.leaves();
+      if (amal === "ochir") {
+        const l = list.find((x) => x.id === f.get("id"));
+        if (!l) return back("/tatillar", false, "Yozuv topilmadi");
+        await a.saveLeaves(list.filter((x) => x.id !== l.id));
+        await log("Ta'til o'chirildi", `ID ${l.employeeNo}`, `${l.from} — ${l.to}`);
+        return back("/tatillar", true, "O'chirildi");
+      }
+      const emp = f.get("xodim") ?? "", from = f.get("dan") ?? "", to = f.get("gacha") ?? "";
+      const p = (await a.people()).find((x) => x.employeeNo === emp);
+      const type = (await a.leaveTypes()).find((t) => t.id === f.get("tur"));
+      if (!p || !type) return back("/tatillar", false, "Xodim va turni tanlang");
+      if (!isDate(from) || !isDate(to) || to < from) return back("/tatillar", false, "Sanalar noto'g'ri");
+      if (list.some((l) => l.employeeNo === emp && l.from <= to && from <= l.to)) return back("/tatillar", false, "Bu xodimda shu kunlarga yozuv bor");
+      await a.saveLeaves([...list, { id: newId(), employeeNo: emp, typeId: type.id, from, to, note: clean(f.get("izoh"), 200) || undefined }]);
+      await log("Ta'til qo'shildi", `${p.name} (${emp})`, `${type.name}: ${from} — ${to}`);
+      return back("/tatillar", true, `${p.name}: ${type.name} qo'shildi`);
+    }
+
+    case "/tatil/tur": {
+      need(can.editPeople(c.user));
+      const list = await a.leaveTypes();
+      if (amal === "ochir") {
+        const t = list.find((x) => x.id === f.get("id"));
+        if (!t) return back("/tatillar", false, "Tur topilmadi");
+        if ((await a.leaves()).some((l) => l.typeId === t.id)) return back("/tatillar", false, "Bu turdagi yozuvlar bor, avval ularni o'chiring");
+        await a.saveLeaveTypes(list.filter((x) => x.id !== t.id));
+        await log("Ta'til turi o'chirildi", t.name);
+        return back("/tatillar", true, "O'chirildi");
+      }
+      const nom = clean(f.get("nom"), 60);
+      if (!nom) return back("/tatillar", false, "Nomi bo'sh");
+      await a.saveLeaveTypes([...list, { id: newId(), name: nom, paid: f.get("haq") === "1" }]);
+      await log("Ta'til turi qo'shildi", nom);
+      return back("/tatillar", true, "Qo'shildi");
+    }
+
+    case "/bayram": {
+      need(can.editPeople(c.user));
+      const list = await a.holidays();
+      const date = f.get("sana") ?? "";
+      if (!isDate(date)) return back("/tatillar", false, "Sana noto'g'ri");
+      if (amal === "ochir") {
+        await a.saveHolidays(list.filter((h) => h.date !== date));
+        await log("Bayram o'chirildi", date);
+        return back("/tatillar", true, "O'chirildi");
+      }
+      const nom = clean(f.get("nom"), 80);
+      if (!nom) return back("/tatillar", false, "Nomi bo'sh");
+      await a.saveHolidays([...list.filter((h) => h.date !== date), { date, name: nom }]);
+      await log("Bayram qo'shildi", date, nom);
+      return back("/tatillar", true, `${date}: ${nom}`);
+    }
+
+    case "/foydalanuvchi": {
+      need(can.users(c.user));
+      const users = await a.users();
+      const login = clean(f.get("login"), 32);
+      const role = f.get("rol") as Role;
+      const deptIds = f.getAll("bolim").filter(Boolean);
+      const emp = clean(f.get("xodim"), 32) || null;
+      const pw = f.get("parol") ?? "";
+      if (amal === "yangi") {
+        if (!/^[a-zA-Z0-9._-]{3,32}$/.test(login)) return back("/foydalanuvchilar", false, "Login 3-32 belgi: harf, raqam, . _ -");
+        if (login === c.o.user || users.some((u) => u.login === login)) return back("/foydalanuvchilar", false, "Bu login band");
+        if (!ROLES.includes(role)) return back("/foydalanuvchilar", false, "Rolni tanlang");
+        if (pw.length < 8) return back("/foydalanuvchilar", false, "Parol kamida 8 belgi");
+        if (role === "rahbar" && !deptIds.length) return back("/foydalanuvchilar", false, "Bo'lim boshlig'iga kamida bitta bo'lim belgilang");
+        if (role === "xodim" && !emp) return back("/foydalanuvchilar", false, "Xodim roli uchun xodim ID kerak");
+        const u: User = { login, name: clean(f.get("ism"), 80) || login, role, departmentIds: deptIds, employeeNo: emp, passHash: hashPassword(pw), active: true };
+        await a.saveUsers([...users, u]);
+        await log("Foydalanuvchi yaratildi", login, ROLE_NAMES[role]);
+        return back("/foydalanuvchilar", true, `${login} yaratildi`);
+      }
+      const u = users.find((x) => x.login === login);
+      if (!u) return back("/foydalanuvchilar", false, "Foydalanuvchi topilmadi");
+      if (amal === "ochir" || amal === "yoq") {
+        u.active = amal === "yoq";
+        await a.saveUsers(users);
+        await log(u.active ? "Foydalanuvchi yoqildi" : "Foydalanuvchi faolsizlantirildi", login);
+        return back("/foydalanuvchilar", true, "Saqlandi");
+      }
+      if (!ROLES.includes(role)) return back("/foydalanuvchilar", false, "Rolni tanlang");
+      if (role === "rahbar" && !deptIds.length) return back("/foydalanuvchilar", false, "Bo'lim boshlig'iga kamida bitta bo'lim belgilang");
+      if (pw && pw.length < 8) return back("/foydalanuvchilar", false, "Parol kamida 8 belgi");
+      const changes: string[] = [];
+      if (u.role !== role) changes.push(`rol: ${ROLE_NAMES[role]}`);
+      if (pw) changes.push("parol almashtirildi");
+      Object.assign(u, { name: clean(f.get("ism"), 80) || u.name, role, departmentIds: deptIds, employeeNo: emp });
+      if (pw) u.passHash = hashPassword(pw);
+      await a.saveUsers(users);
+      await log("Foydalanuvchi o'zgardi", login, changes.join("; ") || undefined);
+      return back("/foydalanuvchilar", true, "Saqlandi");
+    }
+  }
+  throw new Forbidden();
+}

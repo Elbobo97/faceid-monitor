@@ -107,12 +107,34 @@ ssh FOYDALANUVCHI@SERVER_IP 'curl -s -m 5 -o /dev/null -w "%{http_code}\n" http:
 
 ## Veb panel
 
-- **Qurilmalar:** har bir terminalning holati, IP, model, proshivka, oxirgi javob va oxirgi o'tish vaqti, holat o'zgarishlari tarixi. Sahifa har 30 soniyada yangilanadi.
-- **Davomat:** sana tanlanadi. Kelgan, kechikkan, kelmagan va hali ichkarida bo'lganlar ko'rinadi, CSV yuklab olinadi. Kechikish `WORK_START` va `LATE_GRACE_MIN` bo'yicha hisoblanadi. Ish kunlari `WORK_DAYS` da (odatiy `1-6`, dushanba–shanba). Dam olish kunida kelganlar ko'rinadi, kechikish va "kelmadi" hisoblanmaydi. Bayram kunlari hozircha hisobga olinmaydi.
-- **Hodisalar:** kun bo'yicha hamma o'tishlar va rad etilgan urinishlar, terminal va natija bo'yicha filtr bilan.
-- **API:** `/api/holat` va `/api/davomat?sana=2026-12-28` JSON qaytaradi. Boshqa ichki tizimlar shu yerdan ma'lumot olishi mumkin.
+Panelga login sahifasi orqali kiriladi. `.env` dagi `WEB_USER` / `WEB_PASSWORD` doim administrator bo'lib kiradi. Qolgan odamlarga **Foydalanuvchilar** sahifasida alohida hisob oching, har biriga rol bering.
 
-"Kelmaganlar" ro'yxati terminallardagi foydalanuvchilar ro'yxatidan tuziladi. Yotoqxona kabi `attendance: false` terminallardagi odamlar bu ro'yxatga kirmaydi. Hamma davomat terminallaridan o'chirilgan xodim keyingi to'liq yangilanishda ro'yxatdan chiqadi, tarixi saqlanadi. Terminallardan biri javob bermasa, hech kim chiqarilmaydi. Bo'lim nomini `faceid_person.department` ustuniga yozsangiz, u panelda va CSV'da chiqadi.
+| Rol | Nimani ko'radi va qila oladi |
+|---|---|
+| Administrator | Hammasi, foydalanuvchilar va audit jurnali ham |
+| Kadrlar bo'limi | Xodim kartalari, bo'limlar, smenalar, ta'til va bayramlar, hamma hisobotlar |
+| Bo'lim boshlig'i | Faqat o'ziga biriktirilgan bo'lim(lar): davomat, hisobot, xodimlar ro'yxati. O'zgartira olmaydi |
+| Kuzatuvchi | Hamma bo'lim, faqat ko'rish |
+| Xodim | Faqat "Mening davomatim" |
+
+Sahifalar:
+
+- **Bosh sahifa:** bugun nechta keldi (vaqtida va kech), hali kelmagan, ketgan, ichkarida, terminallar holati. "E'tibor kerak" ro'yxati: o'chiq terminal, tanilmagan urinishlar, kecha ketgani yozilmaganlar, 3 va undan ko'p ish kuni ketma-ket kelmaganlar, bo'limsiz xodimlar. 7/14/30 kunlik trend va bo'limlar reytingi (eng past davomat tepada).
+- **Davomat jurnali:** kun, bo'lim va holat bo'yicha filtr. Holatlar: ish kuni to'liq, ishda, kech keldi, erta ketdi, ikkalasi, chiqish yozilmagan, kelmadi, hali kelmadi, ta'til/kasallik, dam olish. Kun va davr bo'yicha Excel (CSV).
+- **Hisobotlar:** davr bo'yicha intizom (kelmagan, kechikish soni va jami daqiqasi, erta ketish, chiqish yozilmagan, ta'til, ishlagan soat), bo'limlar reytingi, **oylik tabel** (har kun bir belgi: + K E KE ? — T D) va uning Excel varianti.
+- **Xodimlar:** qidiruv, bo'lim bo'yicha filtr, xodim kartasi (bo'lim, lavozim, smena, "ishdan bo'shagan", "davomati yuritilmaydi"). Terminalga hali yozilmagan xodimni qo'lda qo'shish. Bo'limlarni qo'shish, nomlash va o'chirish shu sahifada.
+- **Smenalar:** ish boshlanishi va tugashi, shanba qisqa kuni, dam olish kunlari, kechikishga ruxsat. Tungi smena (masalan 20:00-08:00) ham bo'ladi: ketish ertasi kuni hisoblanadi. Smena bo'limga yoki bitta xodimga biriktiriladi. Birinchi "Asosiy" smena `.env` dagi `WORK_START`, `WORK_END`, `WORK_DAYS` dan olinadi.
+- **Ta'til va bayramlar:** ta'til, kasallik, xizmat safari va o'zingiz qo'shgan turlar (haq to'lanadimi belgisi bilan). Bayram kunlari: bu kunlarda hech kim "kelmadi" yoki "kech" hisoblanmaydi.
+- **Qurilmalar** va **Hodisalar:** terminallar holati va hamma o'tishlar (avvalgidek).
+- **Audit jurnali:** kim qachon kirdi, kim nimani o'zgartirdi va qaysi hisobotni yuklab oldi.
+
+Hech bir terminaldan o'tish yozilmagan o'tgan kun (tizim hali ishlamagan yoki hamma terminallar o'chiq bo'lgan) hisobga olinmaydi, aks holda hamma "kelmadi" bo'lib chiqardi.
+
+Tizim tashkilot turiga bog'lanmagan: bo'lim nomlari, smenalar, ta'til turlari va bayramlarni o'zingiz kiritasiz. Zavod, vazirlik, poliklinika, kollej yoki universitet (kafedralar bo'lim sifatida) bir xil ishlaydi.
+
+- **API:** `/api/holat`, `/api/davomat?sana=2026-12-28` (eski shakl) va `/api/jurnal?sana=2026-12-28` (holatlar bilan) JSON qaytaradi. Boshqa tizimlar HTTP Basic bilan (`WEB_USER` va `WEB_PASSWORD` yoki panel foydalanuvchisi) ulanadi.
+
+"Kelmaganlar" ro'yxati terminallardagi foydalanuvchilar va qo'lda qo'shilgan xodimlardan tuziladi. Yotoqxona kabi `attendance: false` terminallardagi o'tishlar ish davomatiga kirmaydi. Hamma davomat terminallaridan o'chirilgan xodim keyingi to'liq yangilanishda ro'yxatdan chiqadi, tarixi saqlanadi. Terminallardan biri javob bermasa, hech kim chiqarilmaydi.
 
 ## Demo (terminalsiz sinab ko'rish)
 
@@ -121,7 +143,7 @@ npm install
 npm run demo
 ```
 
-`http://localhost:8090/` ni oching, login `admin`, parol `demo`. 3 ta soxta terminal va 8 ta xodim bilan ishlaydi. Yotoqxona terminali 2 daqiqa "o'chib" turadi, keyin qaytadi, xabarlar konsolda chiqadi.
+`http://localhost:8090/` ni oching, login `admin`, parol `demo`. 4 ta soxta terminal, 6 bo'lim va 23 xodim, oxirgi 3 haftalik o'tishlar bilan ishlaydi. Boshqa rollarni ko'rish uchun: `rahbar`, `kadrlar` yoki `xodim`, parol `demo1234`. Yotoqxona terminali 2 daqiqa "o'chib" turadi, keyin qaytadi, xabarlar konsolda chiqadi.
 
 ## Testlar
 
@@ -152,7 +174,11 @@ Testlar soxta ISAPI serveri bilan ishlaydi: Digest autentifikatsiya, 45 ta hodis
 | `src/events.ts` | Hodisa kodlarini tasniflash, yo'nalishni aniqlash |
 | `src/monitor.ts` | Holat kuzatuvi, ogohlantirishlar, hodisalarni tortish, kunlik hisobot |
 | `src/attendance.ts` | Kunlik davomat hisobi |
-| `src/web/server.ts` | Veb panel, CSV va JSON API |
+| `src/web/server.ts` | Veb panel: yo'nalishlar, kirish, ruxsatlar, CSV va JSON API |
+| `src/web/pages.ts`, `src/web/actions.ts` | Panel sahifalari va o'zgartiruvchi amallar |
+| `src/web/auth.ts` | Login, cookie, rollar va ruxsatlar |
+| `src/journal.ts` | Davomat jurnali: kun holatlari, smena, ta'til, bayram, tabel va reyting |
+| `src/admin/` | Bo'limlar, smenalar, ta'tillar, xodim kartalari, foydalanuvchilar, audit |
 | `src/repo/sqlite.ts` | SQLite bazasi (odatiy) |
 | `src/repo/pg.ts`, `sql/schema.sql` | PostgreSQL jadvallari va so'rovlar |
 | `src/setup.ts` | Sozlash yordamchisi (`npm run setup`) |

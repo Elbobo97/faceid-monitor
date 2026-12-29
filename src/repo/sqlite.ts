@@ -4,6 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { AuditEntry, AuditFilter } from "../admin/types.ts";
 import type { DeviceConfig, DeviceRow, DeviceState, EventRow, PersonInfo, PersonRow, StatusChange } from "../types.ts";
 import type { EventFilter, NewEvent, Repo, StatusUpdate } from "./types.ts";
 
@@ -26,6 +27,11 @@ CREATE TABLE IF NOT EXISTS faceid_event (
   direction TEXT, employee_no TEXT, name TEXT, card_no TEXT, reader_no INTEGER, verify_mode TEXT,
   UNIQUE (device_id, serial_no, time));
 CREATE INDEX IF NOT EXISTS faceid_event_time ON faceid_event (time);
+CREATE INDEX IF NOT EXISTS faceid_event_emp_time ON faceid_event (employee_no, time);
+CREATE TABLE IF NOT EXISTS faceid_doc (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS faceid_audit (
+  id INTEGER PRIMARY KEY, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, object TEXT NOT NULL, detail TEXT, ip TEXT);
+CREATE INDEX IF NOT EXISTS faceid_audit_at ON faceid_audit (at);
 `;
 
 const date = (v: unknown) => (v == null ? null : new Date(Number(v)));
@@ -136,5 +142,28 @@ export class SqliteRepo implements Repo {
   async listPersons(): Promise<PersonRow[]> {
     return this.all("SELECT employee_no, name, department, active AND on_terminal AS active FROM faceid_person ORDER BY name")
       .map((r) => ({ employeeNo: r.employee_no, name: r.name, department: r.department, active: !!r.active }));
+  }
+
+  async getDoc<T>(key: string): Promise<T | null> {
+    const r = this.all("SELECT value FROM faceid_doc WHERE key = ?", key)[0];
+    return r ? JSON.parse(r.value) as T : null;
+  }
+
+  async putDoc(key: string, value: unknown) {
+    this.run(`INSERT INTO faceid_doc (key, value, updated_at) VALUES (?,?,?)
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`, key, JSON.stringify(value), Date.now());
+  }
+
+  async appendAudit(a: AuditEntry) {
+    this.run("INSERT INTO faceid_audit (at, actor, action, object, detail, ip) VALUES (?,?,?,?,?,?)",
+      a.at.getTime(), a.actor, a.action, a.object, a.detail ?? null, a.ip ?? null);
+  }
+
+  async audit(f: AuditFilter): Promise<AuditEntry[]> {
+    const q = f.q ? `%${f.q}%` : null, actor = f.actor ?? null;
+    return this.all(`SELECT * FROM faceid_audit WHERE at >= ? AND at < ? AND (? IS NULL OR actor = ?)
+      AND (? IS NULL OR action || ' ' || object || ' ' || COALESCE(detail, '') LIKE ?) ORDER BY at DESC, id DESC LIMIT ?`,
+      f.from?.getTime() ?? 0, f.to?.getTime() ?? 8.64e15, actor, actor, q, q, f.limit ?? 500)
+      .map((r) => ({ at: new Date(r.at), actor: r.actor, action: r.action, object: r.object, detail: r.detail, ip: r.ip }));
   }
 }

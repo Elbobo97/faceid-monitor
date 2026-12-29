@@ -1,3 +1,4 @@
+import type { AuditEntry, AuditFilter } from "../admin/types.ts";
 import type { DeviceConfig, DeviceInfo, DeviceRow, DeviceState, EventRow, PersonInfo, PersonRow, StatusChange } from "../types.ts";
 
 export interface NewEvent extends Omit<EventRow, "id" | "deviceId" | "deviceCode" | "deviceName"> {}
@@ -37,5 +38,11 @@ export interface Repo {
   /** Terminallarda hozir bor xodimlar. Ro'yxatda yo'qlari o'chirilmaydi, faqat active=false bo'lib qaytadi. */
   setPersonsOnTerminal(employeeNos: string[]): Promise<void>;
   listPersons(): Promise<PersonRow[]>;
+  /** Boshqaruv ma'lumotlari (bo'limlar, smenalar, foydalanuvchilar...) kalit bo'yicha JSON hujjat sifatida saqlanadi. */
+  getDoc<T>(key: string): Promise<T | null>;
+  putDoc(key: string, value: unknown): Promise<void>;
+  appendAudit(a: AuditEntry): Promise<void>;
+  /** Yangisi birinchi. */
+  audit(f: AuditFilter): Promise<AuditEntry[]>;
   close(): Promise<void>;
 }
