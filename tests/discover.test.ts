@@ -23,6 +23,11 @@ test("IP oralig'i: CIDR, oraliq, bitta IP; tashqi manzil va katta oraliq rad eti
   assert.match(parseRange("8.8.8.0/24") as string, /ichki/);
   assert.match(parseRange("10.0.0.0/16") as string, /1024/);
   assert.match(parseRange("salom") as string, /Masalan/);
+  // Bir nechta manzil: qisqa qism oldingi manzilning boshini oladi.
+  assert.deepEqual(parseRange("192.168.100.71, 72 73;74"), ["192.168.100.71", "192.168.100.72", "192.168.100.73", "192.168.100.74"]);
+  assert.deepEqual(parseRange("192.168.100.70–72, 10.0.0.5"), ["10.0.0.5", "192.168.100.70", "192.168.100.71", "192.168.100.72"]);
+  assert.equal((parseRange("192.168.100.1, 74-80") as string[]).length, 8);
+  assert.match(parseRange("72, 73") as string, /to'liq IP/);
 });
 
 test("HTTP qidiruv: Digest 401 qaytargan qurilma topiladi, oddiy sayt topilmaydi", async () => {

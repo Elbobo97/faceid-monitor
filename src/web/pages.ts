@@ -701,19 +701,23 @@ export async function discoverPage(c: Ctx): Promise<string> {
   const rangeIn = (c.q.get("oraliq") ?? "").trim();
   const mode = c.q.get("usul");
   const known = new Map(((await c.admin.storedDevices()) ?? []).map((d) => [d.host, d]));
-  let found: FoundDevice[] | null = null, err: string | null = null, took = 0;
+  let found: FoundDevice[] | null = null, err: string | null = null, took = 0, scanned = 0;
   if (mode === "sadp" || mode === "oraliq") {
     const t0 = Date.now();
     if (mode === "sadp") found = await sadpScan(3000);
     else {
       const ips = parseRange(rangeIn);
       if (typeof ips === "string") err = ips;
-      else found = await httpScan(ips, { port: Number(c.q.get("port")) || 80 });
+      else { scanned = ips.length; found = await httpScan(ips, { port: Number(c.q.get("port")) || 80 }); }
     }
     took = Math.round((Date.now() - t0) / 100) / 10;
     await c.admin.log(c.user.login, "Tarmoqdan qurilma qidirildi", mode === "sadp" ? "SADP" : rangeIn, err ?? `${found?.length ?? 0} ta topildi`);
   }
   const sug = nets.map((n) => n.address.replace(/\.\d+$/, ".0/24"));
+  const net24 = (rangeIn.match(/^(\d+\.\d+\.\d+)\./)?.[1] ?? null);
+  const port = esc(c.q.get("port") ?? "80");
+  const tryLink = (v: string) => `<a href="/qurilmalar/qidirish?usul=oraliq&port=${port}&oraliq=${encodeURIComponent(v)}"><code>${esc(v)}</code></a>`;
+  const examples = [...new Set([...(net24 ? [`${net24}.0/24`] : []), ...sug, "192.168.100.0/24", "192.168.100.70-80"])].slice(0, 5);
   const rows = (found ?? []).map((d) => {
     const k = known.get(d.ip);
     const kind = d.accessTerminal === true ? `<span class="pill ok">Face ID / kirish terminali</span>` : d.accessTerminal === false ? `<span class="pill mut">kamera yoki NVR</span>` : `<span class="pill mut">ISAPI qurilma</span>`;
@@ -730,14 +734,22 @@ export async function discoverPage(c: Ctx): Promise<string> {
       <form method="get" style="margin:0"><input type="hidden" name="usul" value="sadp"><button>Qidirish</button></form></div>
     <div class="box"><h2>2. IP oralig'i bo'yicha</h2>
       <p class="small mut" style="margin-top:0">Terminallar boshqa VLAN'da bo'lsa: ularning tarmog'ini yozing. Har bir manzilning 80-portiga ISAPI so'rovi yuboriladi (login qilinmaydi). Faqat ichki manzillar, ko'pi bilan 1024 ta.</p>
+      <p class="small" style="margin:0 0 8px">Qanday yozish mumkin:
+        <b>butun tarmoq</b> <code>192.168.100.0/24</code> (1–254),
+        <b>oraliq</b> <code>192.168.100.70-80</code>,
+        <b>bir nechta</b> <code>192.168.100.71, 72, 73</code>,
+        <b>bitta</b> <code>192.168.100.71</code>.
+        <br><span class="mut">Tez tanlash:</span> ${examples.map(tryLink).join(" · ")}</p>
       <form class="f" method="get" style="margin:0"><input type="hidden" name="usul" value="oraliq">
-        <input name="oraliq" value="${esc(rangeIn || sug[0] || "192.168.1.0/24")}" style="min-width:240px" list="tarmoqlar" required>
+        <input name="oraliq" value="${esc(rangeIn || sug[0] || "192.168.1.0/24")}" style="min-width:300px" list="tarmoqlar" required placeholder="192.168.100.0/24">
         <datalist id="tarmoqlar">${sug.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
         <label>Port <input name="port" type="number" min="1" max="65535" value="${esc(c.q.get("port") ?? "80")}" style="width:90px"></label><button>Tekshirish</button></form></div>
     ${err ? `<div class="notice bad">${esc(err)}</div>` : ""}
-    ${found ? `<h2>Natija: ${found.length} ta qurilma <span class="small mut">${took} soniya</span></h2>
+    ${found ? `<h2>Natija: ${found.length} ta qurilma <span class="small mut">${scanned ? `${scanned} ta manzil tekshirildi, ` : ""}${took} soniya</span></h2>
       <table><thead><tr><th>IP</th><th>Model</th><th>Turi</th><th>MAC</th><th></th></tr></thead>
-      <tbody>${rows || `<tr><td colspan="5" class="mut">Hech narsa topilmadi. Terminal yoqilganini, shu tarmoqqa ulanganini va 80-port yopilmaganini tekshiring.</td></tr>`}</tbody></table>
+      <tbody>${rows || `<tr><td colspan="5" class="mut">Hech narsa topilmadi. ${scanned === 1 && net24
+        ? `Faqat <b>bitta</b> manzil (${esc(rangeIn)}) tekshirildi. Butun tarmoqni tekshirish: ${tryLink(`${net24}.0/24`)}`
+        : "Terminal yoqilganini, shu tarmoqqa ulanganini va 80-port yopilmaganini tekshiring."}</td></tr>`}</tbody></table>
       <p class="small mut">"Qo'shish" bosilganda IP va model to'ldirilgan forma ochiladi: terminaldagi monitor foydalanuvchisining login va parolini kiritib, "Ulanishni tekshirish" ni bosing.</p>` : ""}`);
 }
 

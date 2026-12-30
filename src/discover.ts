@@ -88,10 +88,31 @@ export function isPrivate(ip: string): boolean {
 export const MAX_HOSTS = 1024;
 
 /**
- * "192.168.100.0/24", "192.168.100.10-60" yoki "192.168.100.15" ni manzillar ro'yxatiga aylantiradi.
+ * "192.168.100.0/24", "192.168.100.10-60", "192.168.100.15" yoki vergul bilan bir nechtasi
+ * ("192.168.100.71, 72, 74-80": qisqa qism oldingi manzilning boshini oladi) ni manzillar ro'yxatiga aylantiradi.
  * Faqat ichki manzillar va ko'pi bilan 1024 ta. Xato bo'lsa sababini qaytaradi.
  */
 export function parseRange(input: string): string[] | string {
+  const parts = input.split(/[,;\s]+/).filter(Boolean);
+  if (parts.length === 0) return "Masalan: 192.168.100.0/24, 192.168.100.10-60 yoki bitta IP";
+  const all = new Set<string>();
+  let prefix: string | null = null;
+  for (let p of parts) {
+    p = p.replace(/[–—]/g, "-");
+    if (/^\d+(-\d+)?$/.test(p)) {
+      if (!prefix) return `"${p}" dan oldin to'liq IP yozing, masalan 192.168.100.${p}`;
+      p = `${prefix}.${p}`;
+    }
+    const r = parseOne(p);
+    if (typeof r === "string") return parts.length > 1 ? `${p}: ${r}` : r;
+    for (const ip of r) all.add(ip);
+    if (all.size > MAX_HOSTS) return `Ko'pi bilan ${MAX_HOSTS} ta manzil`;
+    prefix = r[0].replace(/\.\d+$/, "");
+  }
+  return [...all].sort((a, b) => ipNum(a) - ipNum(b));
+}
+
+function parseOne(input: string): string[] | string {
   const s = input.trim();
   let from: number, to: number;
   let m: RegExpExecArray | null;
@@ -126,7 +147,8 @@ async function probeHttp(ip: string, port: number, timeoutMs: number): Promise<F
 }
 
 export async function httpScan(ips: string[], o: { port?: number; timeoutMs?: number; concurrency?: number } = {}): Promise<FoundDevice[]> {
-  const port = o.port ?? 80, timeoutMs = o.timeoutMs ?? 900, conc = o.concurrency ?? 64;
+  // Boshqa VLAN orqali (router/Kerio) javob sekinroq kelishi mumkin.
+  const port = o.port ?? 80, timeoutMs = o.timeoutMs ?? 1500, conc = o.concurrency ?? 64;
   const out: FoundDevice[] = [];
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(conc, ips.length) }, async () => {
