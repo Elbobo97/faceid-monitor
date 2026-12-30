@@ -204,6 +204,7 @@ Sahifalar:
 - **Ruxsatlar:** rollar va oynalar jadvali.
 - **Tizim holati:** versiya, qancha vaqtdan beri ishlayapti, diskda bo'sh joy, oxirgi zaxira, terminallar, oxirgi o'tish. Har kuni 02:30 da baza `data\zaxira` ga avtomatik nusxalanadi (30 kunligi saqlanadi, `BACKUP_KEEP_DAYS`). Zaxira olinmasa yoki diskda 2 GB dan kam joy qolsa, Telegram'ga xabar boradi.
 - **Audit jurnali:** kim qachon kirdi, kim nimani o'zgartirdi va qaysi hisobotni yuklab oldi.
+- **Til:** panel o'zbekcha va ruscha. Har kim yuqoridagi **UZ | RU** tugmasi bilan o'zi uchun tanlaydi (brauzerda eslab qolinadi), tashkilotning asosiy tili **Sozlamalar → Interfeys tili** da. Excel (CSV) sarlavhalari va holatlar ham tanlangan tilda chiqadi. Xodim ismi, login va tashkilot nomi o'girilmaydi. Telegram bot hozircha o'zbekcha.
 
 Hech bir terminaldan o'tish yozilmagan o'tgan kun (tizim hali ishlamagan yoki hamma terminallar o'chiq bo'lgan) hisobga olinmaydi, aks holda hamma "kelmadi" bo'lib chiqardi.
 

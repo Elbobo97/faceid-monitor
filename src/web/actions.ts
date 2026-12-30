@@ -341,10 +341,12 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
         telegramTokenEnc: f.get("token_ochir") === "1" ? null : token ? encrypt(token) : cur.telegramTokenEnc ?? null,
         telegramChatIds: chats.length ? chats : null,
         dailyReportTime: mode === "vaqt" ? time : mode === "yoq" ? "" : null,
+        lang: f.get("til") === "ru" ? "ru" : null,
       };
       await a.saveSettings(next);
       const changes: string[] = [];
       if ((cur.orgName ?? null) !== next.orgName) changes.push(`tashkilot: ${next.orgName ?? ".env dagisi"}`);
+      if ((cur.lang ?? null) !== next.lang) changes.push(`til: ${next.lang ?? "uz"}`);
       if (token) changes.push("bot tokeni almashtirildi");
       if (f.get("token_ochir") === "1") changes.push("paneldagi bot tokeni o'chirildi");
       if (JSON.stringify(cur.telegramChatIds ?? null) !== JSON.stringify(next.telegramChatIds)) changes.push(`chatlar: ${chats.join(", ") || ".env dagisi"}`);

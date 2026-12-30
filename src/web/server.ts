@@ -14,6 +14,7 @@ import type { Repo } from "../repo/types.ts";
 import { localDate, localDayRange } from "../time.ts";
 import { Forbidden, handlePost } from "./actions.ts";
 import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, type SessionUser } from "./auth.ts";
+import { isLang, LANG_COOKIE, pickLang, translateCsv, translateHtml, translateText, type Lang } from "../i18n/index.ts";
 import { loginPage, nav, page, PANEL_CSS } from "./html.ts";
 import { SetupWizard } from "./setup-wizard.ts";
 import {
@@ -79,23 +80,35 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname;
     const ip = req.socket.remoteAddress ?? "";
-    const html = (s: string, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(s); };
+    let lang: Lang = "uz";
+    const html = (s: string, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(translateHtml(s, lang)); };
+    const text = (status: number, s: string) => { res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }); res.end(translateText(s, lang)); };
     const json = (v: unknown) => { res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(v)); };
     const redirect = (to: string, headers: Record<string, string> = {}) => { res.writeHead(303, { Location: to, ...headers }); res.end(); };
     const csv = (name: string, body: string) => {
       res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` });
-      res.end(body);
+      res.end(translateCsv(body, lang));
     };
 
     if (path === "/health") { res.end("ok"); return; }
-    const org = (await effectiveSettings(admin, env)).orgName;
+    const eff = await effectiveSettings(admin, env);
+    const org = eff.orgName;
+    lang = pickLang(req.headers.cookie, eff.lang);
     const oo: WebOptions = { ...o, orgName: org };
+
+    // Til almashtirish: cookie bir yilga, keyin oldingi sahifaga qaytadi.
+    if (path === "/til") {
+      const l = url.searchParams.get("l");
+      let back = "/";
+      try { const r = new URL(req.headers.referer ?? ""); if (r.host === req.headers.host) back = safeNext(r.pathname + r.search); } catch { /* bosh sahifa */ }
+      return redirect(back, isLang(l) ? { "Set-Cookie": `${LANG_COOKIE}=${l}; Path=/; SameSite=Lax; Max-Age=${365 * 24 * 3600}` } : {});
+    }
 
     if (path === "/ornatish") {
       const local = SetupWizard.isLocal(ip);
       if (!(await wizard.needed())) return redirect("/");
       if (req.method !== "POST") return html(wizard.page(local, null, {}, PANEL_CSS));
-      if (!sameOrigin(req)) { res.writeHead(403); res.end("Taqiqlangan"); return; }
+      if (!sameOrigin(req)) return text(403, "Taqiqlangan");
       const f = await readBody(req);
       const r = await wizard.submit(f, local, ip);
       if ("error" in r) {
@@ -136,7 +149,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     const c: Ctx = { repo, admin, o: oo, user, q: url.searchParams, now: now(), env };
 
     if (req.method === "POST") {
-      if (who.via === "cookie" && !sameOrigin(req)) { res.writeHead(403); res.end("Taqiqlangan"); return; }
+      if (who.via === "cookie" && !sameOrigin(req)) return text(403, "Taqiqlangan");
       if (path === "/chiqish") {
         await admin.log(user.login, "Tizimdan chiqdi", "panel", null, ip);
         return redirect("/", { "Set-Cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` });
@@ -144,7 +157,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       try {
         return redirect(await handlePost(c, path, await readBody(req), ip));
       } catch (e) {
-        if (e instanceof Forbidden) { res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Bu amal uchun ruxsat yo'q"); return; }
+        if (e instanceof Forbidden) return text(403, "Bu amal uchun ruxsat yo'q");
         throw e;
       }
     }
@@ -228,7 +241,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         const [day] = await buildJournal(repo, admin, [parseDate(c)], { now: c.now, departmentIds: scopeOf(user) });
         return json(day);
       }
-      default: res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Topilmadi");
+      default: return text(404, "Topilmadi");
     }
   }
 

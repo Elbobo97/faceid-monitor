@@ -17,7 +17,7 @@ import { botLinks } from "../telegram/bot.ts";
 import { humanDuration, localDate, localDayRange, localTime } from "../time.ts";
 import type { DeviceRow, EventRow } from "../types.ts";
 import { can, scopeOf, type SessionUser } from "./auth.ts";
-import { arrivalChart, donutChart, esc, kpi, legend, page, statusCell, trendChart } from "./html.ts";
+import { arrivalChart, donutChart, esc, kpi, legend, nt, page, statusCell, trendChart } from "./html.ts";
 
 export interface WebOptions {
   port: number;
@@ -161,7 +161,7 @@ export async function dashboardPage(c: Ctx): Promise<string> {
   for (const d of offline) attention.push(`<li><span class="bad">Terminal o'chiq:</span> ${esc(d.name)}${d.stateSince ? ` · o'chganiga ${humanDuration(c.now.getTime() - d.stateSince.getTime())}` : ""} <a href="/qurilmalar">ko'rish</a></li>`);
   if (t.unknown) attention.push(`<li>Bugun <b>${t.unknown}</b> ta tanilmagan yoki ro'yxatda yo'q urinish <a href="/hodisalar?sana=${today}&natija=FAIL">hodisalar</a></li>`);
   if (yesterday?.counts.CHIQISH_YOQ) attention.push(`<li>Kecha <b>${yesterday.counts.CHIQISH_YOQ}</b> kishining ketgani yozilmagan <a href="${j("CHIQISH_YOQ", yesterday.date)}">ro'yxat</a></li>`);
-  if (streaks.length) attention.push(`<li><b>${streaks.length}</b> kishi 3 va undan ko'p ish kuni ketma-ket kelmagan: ${streaks.slice(0, 5).map((s) => `${esc(s.name)} (${s.days} kun)`).join(", ")}${streaks.length > 5 ? " ..." : ""} <a href="/hisobotlar">hisobot</a></li>`);
+  if (streaks.length) attention.push(`<li><b>${streaks.length}</b> kishi 3 va undan ko'p ish kuni ketma-ket kelmagan: ${streaks.slice(0, 5).map((s) => `${nt(s.name)} (${s.days} kun)`).join(", ")}${streaks.length > 5 ? " ..." : ""} <a href="/hisobotlar">hisobot</a></li>`);
   if (noDept) attention.push(`<li><b>${noDept}</b> xodimga bo'lim biriktirilmagan <a href="/xodimlar?bolimsiz=1">xodimlar</a></li>`);
 
   const rating = deptRating(journal);
@@ -218,7 +218,7 @@ const PROBLEM: Set<DayStatus> = new Set(["KECH", "ERTA", "TOLIQMAS", "CHIQISH_YO
 export function journalRowsHtml(rows: JournalRow[], showDate = false): string {
   return rows.map((r, i) => `<tr>
     <td class="num">${i + 1}</td>${showDate ? `<td class="num">${r.date}</td>` : ""}
-    <td><b>${esc(r.name)}</b><div class="small mut">ID ${esc(r.employeeNo)}${r.position ? " · " + esc(r.position) : ""}</div></td>
+    <td><b>${nt(r.name)}</b><div class="small mut">ID ${esc(r.employeeNo)}${r.position ? " · " + esc(r.position) : ""}</div></td>
     <td>${esc(r.department ?? "—")}<div class="small mut">${esc(r.shiftName)}</div></td>
     <td>${statusCell(r.status, r.note)}</td>
     <td class="num ${r.late ? "warn" : ""}">${tm(r.firstIn)}</td>
@@ -282,7 +282,7 @@ export async function reportsPage(c: Ctx): Promise<string> {
     .sort((a, b) => (b.absent * 3 + b.lateCount + b.earlyCount + b.noExit) - (a.absent * 3 + a.lateCount + a.earlyCount + a.noExit));
   const rating = deptRating(days);
   const qs = `dan=${from}&gacha=${to}${selected ? `&bolim=${esc(selected)}` : ""}`;
-  const rows = totals.slice(0, 200).map((t, i) => `<tr><td class="num">${i + 1}</td><td><b>${esc(t.name)}</b><div class="small mut">ID ${esc(t.employeeNo)}</div></td>
+  const rows = totals.slice(0, 200).map((t, i) => `<tr><td class="num">${i + 1}</td><td><b>${nt(t.name)}</b><div class="small mut">ID ${esc(t.employeeNo)}</div></td>
     <td>${esc(t.department ?? "—")}</td><td class="num">${t.workdays}</td><td class="num">${t.present}</td>
     <td class="num ${t.absent ? "bad" : ""}">${t.absent}</td><td class="num ${t.lateCount ? "warn" : ""}">${t.lateCount}${t.lateMin ? ` <span class="small mut">${humanDuration(t.lateMin * 60000)}</span>` : ""}</td>
     <td class="num">${t.earlyCount}</td><td class="num">${t.noExit}</td><td class="num">${t.leave}</td><td class="num">${hours(t.workedMs)}</td></tr>`).join("");
@@ -332,7 +332,7 @@ export async function tabelPage(c: Ctx): Promise<string> {
     const t = totals.get(emp)!;
     const deptRow = e.dept !== lastDept ? `<tr><td colspan="${dates.length + 5}" style="background:var(--bg);font-weight:600">${esc(e.dept ?? "Bo'limsiz")}</td></tr>` : "";
     lastDept = e.dept;
-    return deptRow + `<tr><td><b>${esc(e.name)}</b> <span class="small mut">${esc(emp)}</span></td>${dates.map((d) => {
+    return deptRow + `<tr><td><b>${nt(e.name)}</b> <span class="small mut">${esc(emp)}</span></td>${dates.map((d) => {
       const r = e.codes.get(d);
       const code = r ? STATUS_CODE[r.status] : "";
       return `<td class="${CODE_CLASS[code] ?? ""}" title="${r ? esc(`${d}: ${STATUS_NAMES[r.status]}${r.firstIn ? `, ${tm(r.firstIn)}–${r.stillInside ? "" : tm(r.lastOut)}` : ""}`) : ""}">${esc(code)}</td>`;
@@ -385,7 +385,7 @@ export async function eventsPage(c: Ctx): Promise<string> {
     <td class="num">${localTime(e.time, true)}</td><td>${esc(e.deviceName)}</td>
     <td class="${e.result === "PASS" ? "ok" : e.result === "FAIL" ? "bad" : "mut"}">${esc(e.label)}</td>
     <td>${e.direction ? DIR[e.direction] : "—"}</td>
-    <td>${esc(e.name ?? "")}${e.employeeNo ? ` <span class="small mut">ID ${esc(e.employeeNo)}</span>` : ""}</td></tr>`).join("");
+    <td>${nt(e.name ?? "")}${e.employeeNo ? ` <span class="small mut">ID ${esc(e.employeeNo)}</span>` : ""}</td></tr>`).join("");
   return render(c, "Hodisalar", "/hodisalar", `
     <form class="f" method="get"><label>Sana <input type="date" name="sana" value="${esc(date)}"></label>
       <select name="qurilma"><option value="">Hamma terminallar</option>${devices.map((d) => `<option value="${d.id}" ${d.id === devId ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select>
@@ -416,7 +416,7 @@ export async function peoplePage(c: Ctx): Promise<string> {
   const edit = can.editPeople(c.user);
   const state = (p: Person) => p.dismissed ? `<span class="pill mut">ishdan bo'shagan</span>` : p.noTracking ? `<span class="pill mut">davomat yuritilmaydi</span>`
     : !p.onTerminal && !p.manual ? `<span class="pill warn">terminalda yo'q</span>` : p.manual ? `<span class="pill mut">qo'lda qo'shilgan</span>` : `<span class="pill ok">faol</span>`;
-  const rows = list.map((p) => `<tr><td><b>${esc(p.name)}</b><div class="small mut">ID ${esc(p.employeeNo)}</div></td>
+  const rows = list.map((p) => `<tr><td><b>${nt(p.name)}</b><div class="small mut">ID ${esc(p.employeeNo)}</div></td>
     <td>${esc(p.department ?? "—")}</td><td>${esc(p.position || "—")}</td><td>${esc(p.shiftId ? shiftName.get(p.shiftId) ?? "—" : "bo'lim bo'yicha")}</td>
     <td>${state(p)}</td><td>${edit ? `<a href="/xodim?id=${encodeURIComponent(p.employeeNo)}">Tahrirlash</a>` : ""}</td></tr>`).join("");
   const deptBox = edit ? `<div class="box"><h2>Bo'limlar (${depts.length})</h2>
@@ -456,7 +456,7 @@ export async function personEditPage(c: Ctx): Promise<string | null> {
       <div><button>Saqlash</button> <a class="btn ghost" href="/xodimlar">Orqaga</a></div></form>
     <div class="box"><h2>Telegram bot</h2>${await (async () => {
       const l = (await botLinks(c.admin)).filter((x) => x.employeeNo === p.employeeNo);
-      return `${l.length ? `<p class="small" style="margin-top:0">Ulangan: ${l.map((x) => `${esc(x.name)}${x.notify ? " · kirdi-chiqdi xabari yoqilgan" : ""}`).join(", ")}</p>` : `<p class="small mut" style="margin-top:0">Ulanmagan. Kod oling va xodimga bering: u botga kodni yuborsa, o'z davomatini /men buyrug'i bilan ko'radi va kirib-chiqqanda xabar oladi.</p>`}
+      return `${l.length ? `<p class="small" style="margin-top:0">Ulangan: ${l.map((x) => `${nt(x.name)}${x.notify ? " · kirdi-chiqdi xabari yoqilgan" : ""}`).join(", ")}</p>` : `<p class="small mut" style="margin-top:0">Ulanmagan. Kod oling va xodimga bering: u botga kodni yuborsa, o'z davomatini /men buyrug'i bilan ko'radi va kirib-chiqqanda xabar oladi.</p>`}
       <form method="post" action="/telegram/kod" style="margin:0"><input type="hidden" name="xodim" value="${esc(p.employeeNo)}"><button class="ghost">Telegram ulash kodi olish</button></form>`;
     })()}</div>
     <h2>Ta'til va kasalliklar</h2>
@@ -538,7 +538,7 @@ export async function usersPage(c: Ctx): Promise<string> {
   const [users, depts] = await Promise.all([c.admin.users(), c.admin.departments()]);
   const deptName = new Map(depts.map((d) => [d.id, d.name]));
   const deptChecks = (sel: string[]) => depts.map((d) => `<label class="small"><input type="checkbox" name="bolim" value="${esc(d.id)}" ${sel.includes(d.id) ? "checked" : ""}> ${esc(d.name)}</label>`).join(" ");
-  const rows = users.map((u) => `<tr><td><b>${esc(u.name)}</b><div class="small mut">${esc(u.login)}</div></td><td>${esc(ROLE_NAMES[u.role])}</td>
+  const rows = users.map((u) => `<tr><td><b>${nt(u.name)}</b><div class="small mut">${nt(u.login)}</div></td><td>${esc(ROLE_NAMES[u.role])}</td>
     <td class="small">${u.role === "rahbar" ? esc((u.departmentIds ?? []).map((d) => deptName.get(d) ?? d).join(", ") || "—") : u.employeeNo ? `xodim ID ${esc(u.employeeNo)}` : "—"}</td>
     <td>${u.active ? `<span class="pill ok">faol</span>` : `<span class="pill mut">o'chirilgan</span>`}</td>
     <td><details><summary class="small" style="cursor:pointer">O'zgartirish</summary>
@@ -570,7 +570,7 @@ export async function auditPage(c: Ctx): Promise<string> {
     <form class="f" method="get"><label>Dan <input type="date" name="dan" value="${from}"></label><label>Gacha <input type="date" name="gacha" value="${to}"></label>
       <input name="kim" placeholder="Kim (login)" value="${esc(actor ?? "")}"><input name="q" placeholder="Qidiruv" value="${esc(q ?? "")}"><button>Ko'rsatish</button></form>
     <table><thead><tr><th>Vaqt</th><th>Kim</th><th>Amal</th><th>Obyekt</th><th>Tafsilot</th><th>Qayerdan</th></tr></thead>
-    <tbody>${list.map((a) => `<tr><td class="num">${dt(a.at)}</td><td>${esc(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.object)}</td><td class="small">${esc(a.detail ?? "")}</td><td class="small mut">${esc(a.ip ?? "")}</td></tr>`).join("") || `<tr><td colspan="6" class="mut">Yozuv yo'q</td></tr>`}</tbody></table>
+    <tbody>${list.map((a) => `<tr><td class="num">${dt(a.at)}</td><td>${nt(a.actor)}</td><td>${esc(a.action)}</td><td>${esc(a.object)}</td><td class="small">${esc(a.detail ?? "")}</td><td class="small mut">${esc(a.ip ?? "")}</td></tr>`).join("") || `<tr><td colspan="6" class="mut">Yozuv yo'q</td></tr>`}</tbody></table>
     ${list.length === 500 ? `<p class="small mut">Faqat oxirgi 500 ta ko'rsatildi.</p>` : ""}`);
 }
 
@@ -647,6 +647,7 @@ export async function settingsPage(c: Ctx): Promise<string> {
         <label>Telegram chat ID lari, vergul bilan (bo'sh: .env dagi)<input name="chatlar" value="${esc((s.telegramChatIds ?? []).join(", "))}" placeholder="${esc(c.env.telegramChatIds.join(", ") || "-1001234567890")}"></label>
         <label>Kunlik hisobot<select name="hisobot_rejim">${opt("env", `.env dagidek (${envTime})`, mode === "env")}${opt("vaqt", "Shu vaqtda yuborilsin", mode === "vaqt")}${opt("yoq", "Yuborilmasin", mode === "yoq")}</select></label>
         <label>Hisobot vaqti<input type="time" name="hisobot" value="${esc(s.dailyReportTime || "18:30")}"></label>
+        <label>Interfeys tili (asosiy)<select name="til">${opt("uz", "O'zbekcha", s.lang !== "ru")}${opt("ru", "Русский", s.lang === "ru")}</select></label>
         ${eff.tokenFromPanel ? `<label><span><input type="checkbox" name="token_ochir" value="1"> paneldagi tokenni o'chirish (.env dagisi ishlatiladi)</span></label>` : ""}
       </div>
       <p class="small mut">Telegram'ga terminal o'chdi/tiklandi xabarlari va kunlik hisobot boradi. Token bazada shifrlangan holda saqlanadi. O'zgarish darhol kuchga kiradi, qayta ishga tushirish kerak emas.</p>
@@ -665,7 +666,7 @@ async function botUsername(c: Ctx): Promise<string | null> {
 
 async function botBox(c: Ctx): Promise<string> {
   const [links, uname, eff] = await Promise.all([botLinks(c.admin), botUsername(c), effectiveSettings(c.admin, c.env)]);
-  const rows = links.map((l) => `<tr><td>${esc(l.name)}</td><td class="small">${l.login ? `panel: ${esc(l.login)}` : ""}${l.employeeNo ? ` xodim ID ${esc(l.employeeNo)}` : ""}</td>
+  const rows = links.map((l) => `<tr><td>${nt(l.name)}</td><td class="small">${l.login ? `panel: ${nt(l.login)}` : ""}${l.employeeNo ? ` xodim ID ${esc(l.employeeNo)}` : ""}</td>
     <td class="small">${l.notify ? "kirdi-chiqdi xabari" : "—"}</td><td class="num small">${esc(l.linkedAt.slice(0, 10))}</td>
     <td><form method="post" action="/telegram/uzish" style="margin:0"><input type="hidden" name="chat" value="${l.chatId}"><input type="hidden" name="qayt" value="sozlama"><button class="danger">Uzish</button></form></td></tr>`).join("");
   return `<div class="box"><h2>Telegram bot: xodimlar va rahbarlar uchun</h2>
@@ -690,7 +691,7 @@ export async function telegramPage(c: Ctx): Promise<string> {
       ${uname ? "" : `<p class="small warn">Bot hali sozlanmagan: administrator Sozlamalar sahifasida bot tokenini kiritishi kerak.</p>`}
       <form method="post" action="/telegram/kod" style="margin:12px 0 0"><button>${code ? "Yangi kod olish" : "Ulash kodini olish"}</button></form></div>
     <h2>Ulangan chatlarim</h2>
-    <table><thead><tr><th>Ism</th><th>Ulangan</th><th>Xabarlar</th><th></th></tr></thead><tbody>${mine.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${esc(l.linkedAt.slice(0, 10))}</td><td>${l.notify ? "yoqilgan" : "—"}</td>
+    <table><thead><tr><th>Ism</th><th>Ulangan</th><th>Xabarlar</th><th></th></tr></thead><tbody>${mine.map((l) => `<tr><td>${nt(l.name)}</td><td class="num">${esc(l.linkedAt.slice(0, 10))}</td><td>${l.notify ? "yoqilgan" : "—"}</td>
       <td><form method="post" action="/telegram/uzish" style="margin:0"><input type="hidden" name="chat" value="${l.chatId}"><button class="danger">Uzish</button></form></td></tr>`).join("") || `<tr><td colspan="4" class="mut">Ulanmagan</td></tr>`}</tbody></table>`);
 }
 

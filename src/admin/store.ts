@@ -57,6 +57,8 @@ export interface Settings {
   telegramChatIds?: string[] | null;
   /** "18:30"; "" - yuborilmaydi; null/yo'q - .env dagisi. */
   dailyReportTime?: string | null;
+  /** Interfeys tili: "ru" yoki yo'q (o'zbekcha). */
+  lang?: string | null;
 }
 
 const DEFAULT_LEAVE_TYPES: LeaveType[] = [

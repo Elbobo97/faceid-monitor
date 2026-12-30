@@ -2,6 +2,7 @@
 // Xabarchi har yuborishda sozlamani qayta o'qiydi, shuning uchun paneldagi o'zgarish darhol kuchga kiradi.
 
 import { ConsoleNotifier, TelegramNotifier, type Notifier } from "../notify.ts";
+import { isLang, type Lang } from "../i18n/index.ts";
 import { parseHHMM } from "../time.ts";
 import { decrypt } from "./secrets.ts";
 import type { Admin } from "./store.ts";
@@ -13,7 +14,7 @@ export interface EnvSettings {
   dailyReportMin: number | null;
 }
 
-export async function effectiveSettings(admin: Admin, env: EnvSettings): Promise<EnvSettings & { tokenFromPanel: boolean }> {
+export async function effectiveSettings(admin: Admin, env: EnvSettings): Promise<EnvSettings & { tokenFromPanel: boolean; lang: Lang }> {
   const s = await admin.settings();
   const panelToken = decrypt(s.telegramTokenEnc);
   let dailyReportMin = env.dailyReportMin;
@@ -25,6 +26,7 @@ export async function effectiveSettings(admin: Admin, env: EnvSettings): Promise
     telegramChatIds: s.telegramChatIds?.length ? s.telegramChatIds : env.telegramChatIds,
     dailyReportMin,
     tokenFromPanel: !!panelToken,
+    lang: isLang(s.lang) ? s.lang : "uz",
   };
 }
 

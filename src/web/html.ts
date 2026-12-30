@@ -1,12 +1,16 @@
 // Oddiy server tomonida yig'iladigan HTML. Freymvork kerak emas.
 
 import { ROLE_NAMES } from "../admin/types.ts";
+import { NT_CLOSE, NT_OPEN } from "../i18n/index.ts";
 import type { DayStatus } from "../journal.ts";
 import { STATUS_NAMES } from "../journal.ts";
 import { can, type SessionUser } from "./auth.ts";
 
 export const esc = (s: unknown) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+/** Ism, login, tashkilot nomi: boshqa tilga o'girilmaydi (faqat matn ichida ishlating, atributda emas). */
+export const nt = (s: unknown) => NT_OPEN + esc(s) + NT_CLOSE;
 
 const CSS = `
 :root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--tx:#172033;--mut:#5f6b7d;--bd:#e3e7ee;--soft:#f0f3f8;--ok:#12805c;--bad:#c4320a;--warn:#a85d00;
@@ -41,6 +45,11 @@ nav.menu{display:flex;align-items:center;gap:2px;flex:1;min-width:0}
 .me .pop button:hover{background:var(--soft)}
 .avatar{width:28px;height:28px;border-radius:50%;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:12px}
 .burger{display:none}
+.lang{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden;margin-left:8px;flex:none}
+.lang a{padding:4px 9px;font-size:12px;font-weight:600;color:var(--mut);text-decoration:none}.lang a:hover{background:var(--soft);color:var(--tx)}
+html[lang=uz] .lang a[data-l=uz],html[lang=ru] .lang a[data-l=ru]{background:var(--acc-soft);color:var(--acc)}
+.me+.lang,.lang:only-child{margin-left:auto}nav.menu>.lang:first-child{margin-left:auto}
+.login .lang{position:absolute;top:16px;right:16px;margin:0}.login{position:relative}
 @media (max-width:900px){
   .top .in{height:auto;min-height:56px;flex-wrap:wrap;padding:8px 14px}
   .burger{display:block;margin-left:auto}.burger>summary::after{display:none}
@@ -185,7 +194,10 @@ document.addEventListener("click",e=>{for(const d of all())if(!d.contains(e.targ
 document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const d of all())d.open=false});
 for(const d of all())d.addEventListener("toggle",()=>{if(d.open&&!d.classList.contains("burger"))for(const x of all())if(x!==d&&!x.classList.contains("burger")&&!x.contains(d))x.open=false})})()</script>`;
 
-const brand = (org?: string) => `<a class="brand" href="/"><i>ID</i><span><b>Face ID nazorati</b>${org ? `<small>${esc(org)}</small>` : ""}</span></a>`;
+// Til almashtirgich. Qaysi biri tanlangani CSS orqali <html lang> dan aniqlanadi (sahifa o'zi tilni bilmaydi).
+const LANG_SWITCH = `<span class="lang"><a href="/til?l=uz" data-l="uz">UZ</a><a href="/til?l=ru" data-l="ru">RU</a></span>`;
+
+const brand = (org?: string) => `<a class="brand" href="/"><i>ID</i><span><b>Face ID nazorati</b>${org ? `<small>${nt(org)}</small>` : ""}</span></a>`;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 
 export function page(title: string, active: string, body: string, opts: PageOpts = {}): string {
@@ -193,21 +205,21 @@ export function page(title: string, active: string, body: string, opts: PageOpts
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${opts.refreshSec ? `<meta http-equiv="refresh" content="${opts.refreshSec}">` : ""}
-<title>${esc(title)} | ${opts.org ? esc(opts.org) + " | " : ""}Face ID nazorati</title><style>${CSS}</style></head><body>
+<title>${esc(title)} | ${opts.org ? nt(opts.org) + " | " : ""}Face ID nazorati</title><style>${CSS}</style></head><body>
 <header class="top"><div class="in">${brand(opts.org)}
 <details class="dd burger"><summary aria-label="Menyu">&#9776; Menyu</summary></details>
 <nav class="menu">${menuHtml(u, active)}
-${u ? `<details class="dd me"><summary><span class="avatar">${esc(initials(u.name))}</span>${esc(u.name)}</summary><div class="pop">
-  <div class="who"><b>${esc(u.name)}</b><div>${esc(ROLE_NAMES[u.role])} · ${esc(u.login)}</div></div>
+${u ? `<details class="dd me"><summary><span class="avatar">${esc(initials(u.name))}</span>${nt(u.name)}</summary><div class="pop">
+  <div class="who"><b>${nt(u.name)}</b><div>${esc(ROLE_NAMES[u.role])} · ${nt(u.login)}</div></div>
   ${u.employeeNo ? `<a href="/men">Mening davomatim</a>` : ""}<a href="/telegram">Telegram'ni ulash</a>
-  <form method="post" action="/chiqish" style="margin:0"><button>Chiqish</button></form></div></details>` : ""}</nav></div></header>
+  <form method="post" action="/chiqish" style="margin:0"><button>Chiqish</button></form></div></details>` : ""}${LANG_SWITCH}</nav></div></header>
 <main>${opts.flash ? `<div class="notice ${opts.flash.ok ? "ok" : "bad"}">${esc(opts.flash.text)}</div>` : ""}<h1 class="title">${esc(title)}</h1>${body}</main>${MENU_JS}</body></html>`;
 }
 
 export function loginPage(org: string | undefined, error: string | null, next: string): string {
   return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Kirish | Face ID nazorati</title><style>${CSS}</style></head><body class="auth">
-<form class="login" method="post" action="/kirish">${brand(org)}
+<form class="login" method="post" action="/kirish">${LANG_SWITCH}${brand(org)}
 <h1 style="font-size:19px;margin:0 0 4px">Tizimga kirish</h1><p class="mut small" style="margin:0 0 18px">Login va parolingizni kiriting</p>
 ${error ? `<div class="notice bad">${esc(error)}</div>` : ""}
 <input type="hidden" name="next" value="${esc(next)}">
