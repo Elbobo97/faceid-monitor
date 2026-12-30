@@ -13,12 +13,15 @@ export const esc = (s: unknown) =>
 export const nt = (s: unknown) => NT_OPEN + esc(s) + NT_CLOSE;
 
 const CSS = `
-:root{color-scheme:light dark;--bg:#f4f6f9;--card:#fff;--tx:#172033;--mut:#5f6b7d;--bd:#e3e7ee;--soft:#f0f3f8;--ok:#12805c;--bad:#c4320a;--warn:#a85d00;
---acc:#2457c5;--acc-h:#1c47a6;--on-acc:#fff;--acc-soft:#e8effc;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
---s-ok:#1a9e6f;--s-late:#e0a21b;--s-early:#d9622b;--s-noexit:#8a94a6;--s-abs:#d1343a;--s-leave:#7b61c9;--s-off:#c9cfd8}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--tx:#e6e9ef;--mut:#9aa4b4;--bd:#29313c;--soft:#1d232c;--ok:#3ccb8f;--bad:#ff7a59;--warn:#f5b84a;
---acc:#6ea8ff;--acc-h:#8dbbff;--on-acc:#0b1424;--acc-soft:#1c2a42;--shadow:0 1px 2px rgba(0,0,0,.4);
---s-ok:#34c38f;--s-late:#f0b93b;--s-early:#f0804a;--s-noexit:#7d8799;--s-abs:#f05a5f;--s-leave:#a08cf0;--s-off:#3a414c}}
+:root{color-scheme:light;--bg:#f4f6f9;--card:#fff;--tx:#172033;--mut:#5f6b7d;--bd:#e3e7ee;--soft:#f0f3f8;--ok:#12805c;--bad:#c4320a;--warn:#a85d00;
+--acc:#2457c5;--acc-h:#1c47a6;--on-acc:#fff;--acc-soft:#e8effc;--shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);--pop-shadow:0 10px 30px rgba(16,24,40,.14);
+--field:#fff;--s-ok:#1a9e6f;--s-late:#e0a21b;--s-early:#d9622b;--s-noexit:#8a94a6;--s-abs:#d1343a;--s-leave:#7b61c9;--s-off:#c9cfd8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1318;--card:#171c23;--tx:#e6e9ef;--mut:#9aa4b4;--bd:#29313c;--soft:#1d232c;--ok:#3ccb8f;--bad:#ff7a59;--warn:#f5b84a;
+--acc:#6ea8ff;--acc-h:#8dbbff;--on-acc:#0b1424;--acc-soft:#1c2a42;--shadow:0 1px 2px rgba(0,0,0,.4);--pop-shadow:0 12px 34px rgba(0,0,0,.5);
+--field:#12171d;--s-ok:#34c38f;--s-late:#f0b93b;--s-early:#f0804a;--s-noexit:#7d8799;--s-abs:#f05a5f;--s-leave:#a08cf0;--s-off:#3a414c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1318;--card:#171c23;--tx:#e6e9ef;--mut:#9aa4b4;--bd:#29313c;--soft:#1d232c;--ok:#3ccb8f;--bad:#ff7a59;--warn:#f5b84a;
+--acc:#6ea8ff;--acc-h:#8dbbff;--on-acc:#0b1424;--acc-soft:#1c2a42;--shadow:0 1px 2px rgba(0,0,0,.4);--pop-shadow:0 12px 34px rgba(0,0,0,.5);
+--field:#12171d;--s-ok:#34c38f;--s-late:#f0b93b;--s-early:#f0804a;--s-noexit:#7d8799;--s-abs:#f05a5f;--s-leave:#a08cf0;--s-off:#3a414c}
 *{box-sizing:border-box}a{color:var(--acc)}a:hover{color:var(--acc-h)}
 body{margin:0;font:14.5px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -36,7 +39,7 @@ nav.menu{display:flex;align-items:center;gap:2px;flex:1;min-width:0}
 .menu>a:hover,.dd>summary:hover{background:var(--soft);color:var(--tx)}
 .menu>a.on,.dd.on>summary{color:var(--acc);background:var(--acc-soft)}
 .dd{position:relative}
-.dd .pop{position:absolute;top:42px;left:0;min-width:220px;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.14);padding:6px;display:flex;flex-direction:column}
+.dd .pop{position:absolute;top:42px;left:0;min-width:220px;background:var(--card);border:1px solid var(--bd);border-radius:10px;box-shadow:var(--pop-shadow);padding:6px;display:flex;flex-direction:column}
 .dd .pop a{padding:8px 10px;border-radius:7px;color:var(--tx);text-decoration:none;white-space:nowrap}
 .dd .pop a:hover{background:var(--soft)}.dd .pop a.on{color:var(--acc);background:var(--acc-soft);font-weight:600}
 .me{margin-left:auto}.me .pop{left:auto;right:0}.me>summary{color:var(--tx)}
@@ -45,11 +48,14 @@ nav.menu{display:flex;align-items:center;gap:2px;flex:1;min-width:0}
 .me .pop button:hover{background:var(--soft)}
 .avatar{width:28px;height:28px;border-radius:50%;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:12px}
 .burger{display:none}
-.lang{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden;margin-left:8px;flex:none}
-.lang a{padding:4px 9px;font-size:12px;font-weight:600;color:var(--mut);text-decoration:none}.lang a:hover{background:var(--soft);color:var(--tx)}
-html[lang=uz] .lang a[data-l=uz],html[lang=ru] .lang a[data-l=ru]{background:var(--acc-soft);color:var(--acc)}
-.me+.lang,.lang:only-child{margin-left:auto}nav.menu>.lang:first-child{margin-left:auto}
-.login .lang{position:absolute;top:16px;right:16px;margin:0}.login{position:relative}
+.prefs{display:inline-flex;gap:6px;margin-left:8px;flex:none;align-items:center}
+.lang,.theme{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden;flex:none}
+.lang a{padding:4px 9px;font-size:12px;font-weight:600;color:var(--mut);text-decoration:none}.lang a:hover,.theme a:hover{background:var(--soft);color:var(--tx)}
+.theme a{display:grid;place-items:center;width:28px;height:26px;color:var(--mut)}.theme svg{width:15px;height:15px}
+html[lang=uz] .lang a[data-l=uz],html[lang=ru] .lang a[data-l=ru],
+html:not([data-theme]) .theme a[data-m=auto],html[data-theme=light] .theme a[data-m=light],html[data-theme=dark] .theme a[data-m=dark]{background:var(--acc-soft);color:var(--acc)}
+.me+.prefs,.prefs:only-child{margin-left:auto}nav.menu>.prefs:first-child{margin-left:auto}
+.login .prefs{position:absolute;top:16px;right:16px;margin:0}.login{position:relative}
 @media (max-width:900px){
   .top .in{height:auto;min-height:56px;flex-wrap:wrap;padding:8px 14px}
   .burger{display:block;margin-left:auto}.burger>summary::after{display:none}
@@ -85,7 +91,7 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 /* --- Formalar --- */
 form.f{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 form.f label{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:13px}
-input,select,textarea{font:inherit;height:34px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+input,select,textarea{font:inherit;height:34px;padding:0 10px;border:1px solid var(--bd);border-radius:8px;background:var(--field);color:var(--tx)}
 textarea{height:auto;padding:8px 10px}input[type=checkbox]{height:auto;accent-color:var(--acc)}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
 button,.btn{font:inherit;font-weight:500;height:34px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;background:var(--acc);color:var(--on-acc);border:1px solid transparent;border-radius:8px;cursor:pointer;text-decoration:none;white-space:nowrap}
@@ -97,7 +103,17 @@ button.danger{background:var(--card);color:var(--bad);border-color:var(--bd)}but
 .grid2 label>span{display:flex;align-items:center;gap:6px;color:var(--tx);height:34px}
 details>summary{cursor:pointer}
 .notice{padding:11px 14px;border-radius:10px;border:1px solid var(--bd);border-left-width:4px;background:var(--card);margin-bottom:16px}
-.notice.ok{border-left-color:var(--ok)}.notice.bad{border-left-color:var(--bad)}
+.notice.ok{border-left-color:var(--ok)}.notice.bad{border-left-color:var(--bad)}.notice.info{border-left-color:var(--acc)}
+/* Ustma-ust (bir ustunli) forma: parol, servis va shunga o'xshash kichik formalar. */
+.stack{display:grid;gap:14px}.stack label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut);font-weight:500}
+.stack input:not([type=checkbox]),.stack select{height:40px;width:100%}.stack .check{flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-weight:400}
+.stack .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px}
+.split{display:grid;grid-template-columns:minmax(0,460px) minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+.box .lead{display:flex;gap:12px;align-items:flex-start;margin-bottom:16px}.box .lead h2{margin:0 0 2px}.box .lead p{margin:0}
+.ico{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;color:var(--acc);background:var(--acc-soft)}.ico svg{width:22px;height:22px}
+.tips{margin:0;padding:0;list-style:none;display:grid;gap:10px}.tips li{display:flex;gap:10px;font-size:13.5px}
+.tips li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--s-ok);flex:none;margin-top:7px}
 
 /* --- Davomat elementlari --- */
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
@@ -195,7 +211,22 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")for(const d of all()
 for(const d of all())d.addEventListener("toggle",()=>{if(d.open&&!d.classList.contains("burger"))for(const x of all())if(x!==d&&!x.classList.contains("burger")&&!x.contains(d))x.open=false})})()</script>`;
 
 // Til almashtirgich. Qaysi biri tanlangani CSS orqali <html lang> dan aniqlanadi (sahifa o'zi tilni bilmaydi).
-const LANG_SWITCH = `<span class="lang"><a href="/til?l=uz" data-l="uz">UZ</a><a href="/til?l=ru" data-l="ru">RU</a></span>`;
+// Mavzu: avto (Windows sozlamasi), yorug', qorong'i. Tanlangani <html data-theme> dan (server cookie bo'yicha qo'yadi).
+const SVG = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const THEME_SWITCH = `<span class="theme">`
+  + `<a href="/mavzu?m=auto" data-m="auto" title="Avto (Windows sozlamasi)" aria-label="Avto (Windows sozlamasi)">${SVG('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>')}</a>`
+  + `<a href="/mavzu?m=light" data-m="light" title="Yorug' mavzu" aria-label="Yorug' mavzu">${SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')}</a>`
+  + `<a href="/mavzu?m=dark" data-m="dark" title="Qorong'i mavzu" aria-label="Qorong'i mavzu">${SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>')}</a></span>`;
+const LANG_SWITCH = `<span class="prefs">${THEME_SWITCH}<span class="lang"><a href="/til?l=uz" data-l="uz">UZ</a><a href="/til?l=ru" data-l="ru">RU</a></span></span>`;
+export const THEME_COOKIE = "mavzu";
+export type Theme = "light" | "dark";
+/** Cookie dagi mavzu (yo'q bo'lsa null: Windows sozlamasi). */
+export function pickTheme(cookieHeader: string | undefined): Theme | null {
+  const m = /(?:^|;\s*)mavzu=(light|dark)(?:;|$)/.exec(cookieHeader ?? "");
+  return m ? (m[1] as Theme) : null;
+}
+/** Tayyor sahifaga mavzuni qo'yadi. */
+export const withTheme = (html: string, t: Theme | null) => (t ? html.replace(/<html lang="([a-z]+)"/, `<html lang="$1" data-theme="${t}"`) : html);
 
 const brand = (org?: string) => `<a class="brand" href="/"><i>ID</i><span><b>Face ID nazorati</b>${org ? `<small>${nt(org)}</small>` : ""}</span></a>`;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";

@@ -15,7 +15,7 @@ import { localDate, localDayRange } from "../time.ts";
 import { Forbidden, handlePost } from "./actions.ts";
 import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, SERVICE_LOGIN, SERVICE_SESSION_MS, type SessionUser } from "./auth.ts";
 import { isLang, LANG_COOKIE, pickLang, translateCsv, translateHtml, translateText, type Lang } from "../i18n/index.ts";
-import { loginPage, nav, page, PANEL_CSS, servicePage } from "./html.ts";
+import { loginPage, nav, page, PANEL_CSS, pickTheme, servicePage, THEME_COOKIE, withTheme } from "./html.ts";
 import { SetupWizard } from "./setup-wizard.ts";
 import { ServiceDesk } from "../servis/index.ts";
 import { SettingsNotifier } from "../admin/settings.ts";
@@ -85,7 +85,8 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     const path = url.pathname;
     const ip = req.socket.remoteAddress ?? "";
     let lang: Lang = "uz";
-    const html = (s: string, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(translateHtml(s, lang)); };
+    const theme = pickTheme(req.headers.cookie);
+    const html = (s: string, status = 200) => { res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(withTheme(translateHtml(s, lang), theme)); };
     const text = (status: number, s: string) => { res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" }); res.end(translateText(s, lang)); };
     const json = (v: unknown) => { res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }); res.end(JSON.stringify(v)); };
     const redirect = (to: string, headers: Record<string, string> = {}) => { res.writeHead(303, { Location: to, ...headers }); res.end(); };
@@ -114,6 +115,15 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
       let back = "/";
       try { const r = new URL(req.headers.referer ?? ""); if (r.host === req.headers.host) back = safeNext(r.pathname + r.search); } catch { /* bosh sahifa */ }
       return redirect(back, isLang(l) ? { "Set-Cookie": `${LANG_COOKIE}=${l}; Path=/; SameSite=Lax; Max-Age=${365 * 24 * 3600}` } : {});
+    }
+    // Mavzu: yorug' / qorong'i cookie bir yilga, "auto" cookie'ni o'chiradi (Windows sozlamasi).
+    if (path === "/mavzu") {
+      const m = url.searchParams.get("m");
+      let back = "/";
+      try { const r = new URL(req.headers.referer ?? ""); if (r.host === req.headers.host) back = safeNext(r.pathname + r.search); } catch { /* bosh sahifa */ }
+      const cookie = m === "light" || m === "dark" ? `${THEME_COOKIE}=${m}; Path=/; SameSite=Lax; Max-Age=${365 * 24 * 3600}`
+        : `${THEME_COOKIE}=; Path=/; SameSite=Lax; Max-Age=0`;
+      return redirect(back, { "Set-Cookie": cookie });
     }
 
     if (path === "/ornatish") {

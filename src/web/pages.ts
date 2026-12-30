@@ -660,20 +660,36 @@ export async function settingsPage(c: Ctx): Promise<string> {
     ${can.users(c.user) ? `<form class="box" method="post" action="/sozlamalar"><h2>Parolni unutganda yordam</h2>
       <p class="small mut" style="margin-top:0">Hamma administrator parolini unutsa: tizim o'rnatilgan kompyuterda Start → Face ID nazorati → Parolni tiklash (administrator ruxsati bilan).
       Servis kirishi yoqiq bo'lsa, dastur muallifi ham masofadan yordam bera oladi: kirish sahifasidagi so'rov kodiga u bir martalik javob kodini beradi (bir soatlik sessiya). Har bir servis kirishi audit jurnalga yoziladi va Telegram'ga xabar boradi.</p>
-      <label><span><input type="checkbox" name="servis" value="1"${s.serviceAccessOff ? "" : " checked"}> Dastur muallifining servis kirishiga ruxsat</span></label>
-      <div class="f" style="margin:0"><button name="amal" value="servis">Saqlash</button></div></form>` : ""}
+      <div class="stack"><label class="check"><input type="checkbox" name="servis" value="1"${s.serviceAccessOff ? "" : " checked"}> Dastur muallifining servis kirishiga ruxsat</label>
+      <div class="actions"><button name="amal" value="servis">Saqlash</button></div></div></form>` : ""}
     <div class="box"><h2>Faqat .env faylida</h2><p class="small mut" style="margin:0">Ma'lumotlar bazasi, panel porti, <b>${esc(c.o.user)}</b> foydalanuvchisining paroli, terminallarni tekshirish oralig'i va asosiy ish vaqti (WORK_START, WORK_END, WORK_DAYS) .env faylida qoladi: ular o'zgarsa tizimni qayta ishga tushirish kerak. Asosiy smenani Smenalar sahifasida ham tahrirlash mumkin.</p></div>`);
 }
 
 /** O'z parolini almashtirish. Parol tiklangan bo'lsa (vaqtinchalik), panelning boshqa sahifalari shu yerga yo'naltiriladi. */
 export async function passwordPage(c: Ctx): Promise<string> {
+  const lock = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
   return render(c, "Parolni almashtirish", "", `
-    ${c.user.mustChange ? `<div class="notice">Parolingiz tiklangan. Davom etish uchun o'zingizning yangi parolingizni qo'ying.</div>` : ""}
-    <form class="box" method="post" action="/parolim" style="max-width:460px">
-      <label>Hozirgi parol${c.user.mustChange ? " (vaqtinchalik)" : ""}<input name="eski" type="password" autocomplete="current-password" required></label>
-      <label>Yangi parol (kamida 8 belgi)<input name="yangi" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label>Yangi parol, takror<input name="takror" type="password" autocomplete="new-password" minlength="8" required></label>
-      <div class="f" style="margin:0"><button>Saqlash</button></div></form>`);
+    ${c.user.mustChange ? `<div class="notice info">Parolingiz tiklangan. Davom etish uchun o'zingizning yangi parolingizni qo'ying.</div>` : ""}
+    <div class="split">
+      <form class="box stack" method="post" action="/parolim">
+        <div class="lead"><span class="ico">${lock}</span><div><h2>Yangi parol</h2>
+          <p class="small mut">${nt(c.user.name)} · ${nt(c.user.login)}</p></div></div>
+        <label>Hozirgi parol${c.user.mustChange ? " (vaqtinchalik)" : ""}<input name="eski" type="password" data-pw autocomplete="current-password" required></label>
+        <label>Yangi parol (kamida 8 belgi)<input name="yangi" type="password" data-pw autocomplete="new-password" minlength="8" required></label>
+        <label>Yangi parol, takror<input name="takror" type="password" data-pw autocomplete="new-password" minlength="8" required></label>
+        <label class="check"><input type="checkbox" onchange="this.form.querySelectorAll('[data-pw]').forEach(function(i){i.type=this.checked?'text':'password'},this)"> Parolni ko'rsatish</label>
+        <div class="actions"><button>Saqlash</button>${c.user.mustChange ? "" : `<a class="btn ghost" href="/">Bekor qilish</a>`}</div>
+      </form>
+      <div class="box"><h2>Yaxshi parol</h2>
+        <ul class="tips">
+          <li>Kamida 8 belgi, yaxshisi 12 va undan ko'p.</li>
+          <li>Harf, raqam va belgi aralash bo'lsin.</li>
+          <li>Boshqa sayt yoki pochtadagi parolni ishlatmang.</li>
+          <li>Parolni hech kimga aytmang: panel sizdan uni hech qachon so'ramaydi.</li>
+        </ul>
+        <p class="small mut" style="margin:14px 0 0">Parolni unutsangiz: boshqa administrator Foydalanuvchilar sahifasida almashtiradi yoki tizim o'rnatilgan kompyuterda Start → Face ID nazorati → Parolni tiklash.</p>
+      </div>
+    </div>`);
 }
 
 // ---------- Telegram bot ----------

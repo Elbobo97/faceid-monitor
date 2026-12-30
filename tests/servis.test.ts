@@ -96,6 +96,18 @@ test("Servis kaliti bo'lmasa faqat kompyuterda tiklash yo'riqnomasi", async () =
   } finally { p.srv.close(); }
 });
 
+test("Mavzu: yorug'/qorong'i cookie, avto cookie'ni o'chiradi", async () => {
+  const p = await panel();
+  try {
+    const dark = await fetch(p.base + "/mavzu?m=dark", { redirect: "manual" });
+    assert.match(dark.headers.get("set-cookie")!, /^mavzu=dark;.*Max-Age=31536000/);
+    assert.match(await (await fetch(p.base + "/kirish", { headers: { cookie: "mavzu=dark" } })).text(), /<html lang="uz" data-theme="dark"/);
+    assert.match(await (await fetch(p.base + "/kirish", { headers: { cookie: "til=ru; mavzu=light" } })).text(), /<html lang="ru" data-theme="light"/);
+    assert.match(await (await fetch(p.base + "/kirish", { headers: { cookie: "mavzu=<x>" } })).text(), /<html lang="uz"><head>/, "noma'lum qiymat: avto");
+    assert.match((await fetch(p.base + "/mavzu?m=auto", { redirect: "manual" })).headers.get("set-cookie")!, /^mavzu=;.*Max-Age=0/);
+  } finally { p.srv.close(); }
+});
+
 test("Tiklangan parol: kirgach yangi parol qo'ymaguncha boshqa sahifa ochilmaydi", async () => {
   const p = await panel();
   try {
