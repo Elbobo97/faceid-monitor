@@ -211,9 +211,9 @@ ${opts.refreshSec ? `<meta http-equiv="refresh" content="${opts.refreshSec}">` :
 <nav class="menu">${menuHtml(u, active)}
 ${u ? `<details class="dd me"><summary><span class="avatar">${esc(initials(u.name))}</span>${nt(u.name)}</summary><div class="pop">
   <div class="who"><b>${nt(u.name)}</b><div>${esc(ROLE_NAMES[u.role])} · ${nt(u.login)}</div></div>
-  ${u.employeeNo ? `<a href="/men">Mening davomatim</a>` : ""}<a href="/telegram">Telegram'ni ulash</a>
+  ${u.employeeNo ? `<a href="/men">Mening davomatim</a>` : ""}<a href="/telegram">Telegram'ni ulash</a>${u.builtin ? "" : `<a href="/parolim">Parolni almashtirish</a>`}
   <form method="post" action="/chiqish" style="margin:0"><button>Chiqish</button></form></div></details>` : ""}${LANG_SWITCH}</nav></div></header>
-<main>${opts.flash ? `<div class="notice ${opts.flash.ok ? "ok" : "bad"}">${esc(opts.flash.text)}</div>` : ""}<h1 class="title">${esc(title)}</h1>${body}</main>${MENU_JS}</body></html>`;
+<main>${u?.service ? `<div class="notice">Servis rejimi (dastur muallifi): sessiya bir soat. Barcha amallar audit jurnalga yoziladi.</div>` : ""}${opts.flash ? `<div class="notice ${opts.flash.ok ? "ok" : "bad"}">${esc(opts.flash.text)}</div>` : ""}<h1 class="title">${esc(title)}</h1>${body}</main>${MENU_JS}</body></html>`;
 }
 
 export function loginPage(org: string | undefined, error: string | null, next: string): string {
@@ -225,7 +225,39 @@ ${error ? `<div class="notice bad">${esc(error)}</div>` : ""}
 <input type="hidden" name="next" value="${esc(next)}">
 <label>Login<input name="login" autocomplete="username" required autofocus></label>
 <label>Parol<input name="parol" type="password" autocomplete="current-password" required></label>
-<button>Kirish</button></form></body></html>`;
+<button>Kirish</button>
+<p class="small" style="margin:14px 0 0;text-align:center"><a href="/servis">Parolni unutdingizmi?</a></p></form></body></html>`;
+}
+
+export interface ServicePageOpts {
+  /** null: bu yig'ilmada servis kaliti yo'q. */
+  request: string | null;
+  disabled: boolean;
+  error?: string | null;
+}
+
+/** "Parolni unutdingizmi?": kompyuterda tiklash va servis kodi. Kirishsiz ochiladi. */
+export function servicePage(org: string | undefined, o: ServicePageOpts): string {
+  const remote = o.disabled
+    ? `<div class="notice">Bu tashkilotda servis kirishi Sozlamalarda o'chirilgan. Faqat kompyuterda tiklash mumkin.</div>`
+    : o.request ? `<h2 style="font-size:16px;margin:22px 0 6px">2. Dastur muallifi orqali</h2>
+<p class="small mut" style="margin:0 0 10px">Quyidagi so'rov kodini dastur muallifiga yuboring (Telegram yoki telefon). U javob kodini qaytaradi: uni pastga kiriting.
+Kod faqat shu tizimda, bir marta va bir soat ichida ishlaydi. Kirish audit jurnalga yoziladi va Telegram'ga xabar boradi.</p>
+<div class="reqcode" style="font:600 17px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.04em;padding:10px 12px;border:1px dashed currentColor;border-radius:8px;user-select:all;word-break:break-all">${esc(o.request)}</div>
+${o.error ? `<div class="notice bad" style="margin-top:12px">${esc(o.error)}</div>` : ""}
+<form method="post" action="/servis" style="margin-top:12px">
+<label style="display:block">Javob kodi<textarea name="javob" rows="3" required autocomplete="off" spellcheck="false" style="display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border-radius:8px;font:14px/1.4 ui-monospace,Consolas,monospace;word-break:break-all"></textarea></label>
+<button>Kirish</button></form>` : "";
+  return `<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parolni tiklash | Face ID nazorati</title><style>${CSS}</style></head><body class="auth">
+<div class="login" style="max-width:560px">${LANG_SWITCH}${brand(org)}
+<h1 style="font-size:19px;margin:0 0 4px">Parolni tiklash</h1>
+<p class="small mut" style="margin:0 0 6px">Boshqa administrator bo'lsa, u "Foydalanuvchilar" sahifasida parolingizni almashtira oladi.</p>
+<h2 style="font-size:16px;margin:18px 0 6px">1. Tizim o'rnatilgan kompyuterda</h2>
+<p class="small" style="margin:0">Start menyusi → <b>${nt("Face ID nazorati")}</b> → <b>Parolni tiklash</b> (ZIP bilan o'rnatilgan bo'lsa: <code>windows\\parol-tiklash.bat</code>).
+Administrator ruxsati so'raladi, foydalanuvchini tanlaysiz va vaqtinchalik parol olasiz. Internet kerak emas.</p>
+${remote}
+<p class="small" style="margin:20px 0 0;text-align:center"><a href="/">Kirish sahifasiga qaytish</a></p></div></body></html>`;
 }
 
 /** Kunlar bo'yicha holatlar ustunli grafigi (SVG). Har bir ustun: bir kun, qatlamlar: holatlar. */

@@ -39,6 +39,25 @@ Face ID terminallar (Hikvision, ISAPI, port 80)
 
 To'liq qo'llanma (bormasdan oldingi ro'yxat, qadamlar, tekshirish, muammolar): [docs/qollanma.html](docs/qollanma.html). U paket ichida `QOLLANMA.html` bo'lib ham boradi.
 
+### O'rnatuvchi: FaceID-Monitor-Setup.exe (tavsiya)
+
+Eng oson yo'l. `npm run setup-exe` (yig'adigan kompyuterda [Inno Setup 6](https://jrsoftware.org/isdl.php) bo'lishi kerak) `dist\FaceID-Monitor-Setup-<versiya>.exe` ni yasaydi. Taxminan 27 MB, ichida Node.js va hamma narsa bor, internet kerak emas.
+
+Tashkilot kompyuterida faylni ikki marta bosasiz, til tanlanadi (o'zbekcha yoki ruscha), keyin "Keyingi → O'rnatish → Tayyor". O'rnatuvchi:
+- dasturni `C:\FaceID` ga qo'yadi (boshqa papka ham tanlash mumkin);
+- **fon xizmatini** yoqadi: tizim Windows yonishi bilan, hech kim kirmagan bo'lsa ham ishlaydi va to'xtab qolsa qayta yonadi;
+- **soat yonida holat belgisini** qo'yadi. Yashil: hammasi joyida. Sariq: terminal javob bermayapti yoki tizim sozlanmagan. Qizil: tizim ishlamayapti. Ikki marta bosilsa, panel ochiladi. Menyuda "Qayta ishga tushirish", zaxira papkasi, jurnal va qo'llanma bor;
+- ish stolida va Start menyusida yorliqlar yaratadi;
+- belgilansa, panelni ichki tarmoqqa ochadi (firewall'da port);
+- `data` (baza, zaxiralar) va `.env` (shifrlash kaliti) ni faqat administratorlar o'qiy oladigan qiladi;
+- oxirida brauzerda o'rnatish ustasini ochadi.
+
+**Yangilash:** yangi versiyaning Setup.exe sini ishga tushirasiz. U tizimni to'xtatadi, bazaning nusxasini `data\zaxira` ga oladi, dastur fayllarini almashtiradi va qayta yoqadi. `.env`, `data` va `logs` ga tegmaydi.
+
+**O'chirish:** "Parametrlar → Ilovalar" (yoki Boshqaruv paneli) dan "Face ID nazorati" ni o'chirasiz. Baza va sozlamalarni ham o'chirish-o'chirmaslik so'raladi, odatiy javob "Yo'q".
+
+Imzo: hozircha .exe raqamli imzosiz. Birinchi ochishda Windows "Kompyuteringiz himoyalandi" deyishi mumkin: "Подробнее / Batafsil" → "Выполнить в любом случае / Baribir ishga tushirish".
+
 ### Internetsiz paket
 
 O'z kompyuteringizda bir marta `npm run paket` buyrug'ini bering. `dist\faceid-monitor-<versiya>-windows.zip` (taxminan 37 MB) paydo bo'ladi: ichida dastur, Node.js va kerakli paketlar bor, shaxsiy ma'lumot va sozlama yo'q. Uni flesh-diskda olib borasiz: tashkilot kompyuterida internet ham, Node.js o'rnatish ham kerak emas.
@@ -81,6 +100,26 @@ npm run setup     # savol-javob bilan .env va devices.json ni yozadi
 npm run check     # terminallarga ulanishni tekshiradi
 npm start
 ```
+
+## Parolni unutganda
+
+1. **Boshqa administrator** "Foydalanuvchilar" sahifasida parolni almashtiradi. Har kim o'z parolini menyudagi "Parolni almashtirish" da o'zgartiradi.
+2. **Kompyuterda tiklash (internetsiz):** Start → Face ID nazorati → **Parolni tiklash** (ZIP: `windows\parol-tiklash.bat`). Administrator ruxsati so'raladi, foydalanuvchi tanlanadi va vaqtinchalik parol beriladi. Keyingi kirishda yangi parol qo'yish majburiy. O'chirilgan hisob qayta yoqiladi. Audit jurnalga yoziladi.
+3. **Servis kodi (dastur muallifi orqali):** kirish sahifasida "Parolni unutdingizmi?" → `FID1-...` ko'rinishidagi so'rov kodi chiqadi. Tashkilot uni muallifga yuboradi. Muallif o'z kompyuterida quyidagi buyruqni beradi va javob kodini qaytaradi:
+
+   ```
+   npm run servis -- kod FID1-XXXXXXXX-XXXXXXXX-xxxxx
+   ```
+
+   Javob kodi kiritilsa, **bir soatlik** administrator sessiyasi ochiladi. Ekranda "Servis rejimi" degan yozuv turadi.
+
+   Xavfsizlik:
+   - Dasturda faqat **ochiq kalit** bor (`src/servis/kalit.ts`). Javob kodini faqat muallifdagi maxfiy kalit (`%USERPROFILE%\.faceid-servis\servis-kalit.pem`) yasay oladi.
+   - Kod faqat shu o'rnatishning shu so'roviga mos keladi, bir marta va 1 soat ichida ishlaydi.
+   - Har bir urinish audit jurnalga yoziladi, muvaffaqiyatli kirish Telegram'ga xabar qilinadi.
+   - Tashkilot **Sozlamalar → Parolni unutganda yordam** bo'limida servis kirishini o'chira oladi. O'chirilsa, ochiq servis sessiyasi ham darhol yopiladi.
+
+   Kalit bir marta `npm run servis -- init` bilan yaratiladi. Maxfiy kalitning zaxirasini oling (flesh-disk, parolli arxiv) va hech kimga bermang. U yo'qolsa, yangi kalit faqat yangi Setup.exe bilan o'rnatilganlarda ishlaydi. Berilgan kodlar `berilgan-kodlar.log` ga yoziladi (o'sha papkada).
 
 ## Zaxira nusxa va ko'chirish
 

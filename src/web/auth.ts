@@ -20,7 +20,15 @@ export interface SessionUser {
   builtin: boolean;
   /** Rol bo'yicha ruxsatlar (Ruxsatlar sahifasida sozlanadi). */
   perms: Set<Perm>;
+  /** Parol tiklangan: avval yangi parol qo'yilishi kerak. */
+  mustChange?: boolean;
+  /** Dastur muallifining servis kirishi (servis kodi bilan, 1 soat). */
+  service?: boolean;
 }
+
+/** Servis kirishining sessiya logini. Oddiy login bo'la olmaydi (@ belgisi taqiqlangan). */
+export const SERVICE_LOGIN = "@servis";
+export const SERVICE_SESSION_MS = 3600_000;
 
 export const COOKIE = "fid_sess";
 const SESSION_MS = 12 * 3600_000;
@@ -32,8 +40,8 @@ function safeEq(a: string, b: string) {
 
 const sign = (secret: string, v: string) => createHmac("sha256", secret).update(v).digest("base64url");
 
-export function makeCookie(secret: string, login: string, now: Date): string {
-  const v = `${Buffer.from(login).toString("base64url")}.${now.getTime() + SESSION_MS}`;
+export function makeCookie(secret: string, login: string, now: Date, ms = SESSION_MS): string {
+  const v = `${Buffer.from(login).toString("base64url")}.${now.getTime() + ms}`;
   return `${v}.${sign(secret, v)}`;
 }
 
@@ -62,9 +70,9 @@ export interface AuthConfig { user: string; password: string }
 export class Auth {
   constructor(private admin: Admin, private cfg: AuthConfig) {}
 
-  private async session(u: Pick<User, "login" | "name" | "role" | "departmentIds" | "employeeNo">, builtin: boolean): Promise<SessionUser> {
+  private async session(u: Pick<User, "login" | "name" | "role" | "departmentIds" | "employeeNo" | "mustChange">, builtin: boolean): Promise<SessionUser> {
     return { login: u.login, name: u.name, role: u.role, departmentIds: u.departmentIds ?? [], employeeNo: u.employeeNo ?? null, builtin,
-      perms: permsOf(u.role, await this.admin.rolePerms()) };
+      perms: permsOf(u.role, await this.admin.rolePerms()), mustChange: !!u.mustChange };
   }
 
   private builtinUser() {
@@ -80,6 +88,12 @@ export class Auth {
   }
 
   private async byLogin(login: string): Promise<SessionUser | null> {
+    // Servis sessiyasi faqat server o'zi bergan (imzolangan, 1 soatlik) cookie bilan keladi.
+    // Tashkilot Sozlamalarda servis kirishini o'chirsa, ochiq servis sessiyalari ham darhol yopiladi.
+    if (login === SERVICE_LOGIN) {
+      if ((await this.admin.settings()).serviceAccessOff) return null;
+      return { ...(await this.session({ login, name: "Servis (dastur muallifi)", role: "admin", departmentIds: [], employeeNo: null }, true)), service: true };
+    }
     if (this.cfg.password && login === this.cfg.user) return this.builtinUser();
     const u = (await this.admin.users()).find((x) => x.login === login && x.active);
     return u ? this.session(u, false) : null;

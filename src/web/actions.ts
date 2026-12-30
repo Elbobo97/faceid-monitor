@@ -5,7 +5,7 @@ import { toConfig, toStored, validateDevice, type DeviceInput } from "../admin/d
 import { ALL_PERMS, type RolePerms } from "../admin/perms.ts";
 import { encrypt } from "../admin/secrets.ts";
 import { effectiveSettings } from "../admin/settings.ts";
-import { DEFAULT_SHIFT_ID, hashPassword, newId } from "../admin/store.ts";
+import { DEFAULT_SHIFT_ID, hashPassword, newId, verifyPassword } from "../admin/store.ts";
 import { makeAdapters } from "../build.ts";
 import { TelegramNotifier } from "../notify.ts";
 import { botLinks, newBotCode, saveBotLinks } from "../telegram/bot.ts";
@@ -36,6 +36,26 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
   const amal = f.getAll("amal").at(-1) ?? "";
 
   switch (path) {
+    case "/parolim": {
+      if (c.user.builtin) return back("/", false, "Bu hisobning paroli .env faylida");
+      const users = await a.users();
+      const u = users.find((x) => x.login === c.user.login);
+      if (!u) return back("/parolim", false, "Foydalanuvchi topilmadi");
+      const yangi = f.get("yangi") ?? "";
+      if (!verifyPassword(f.get("eski") ?? "", u.passHash)) {
+        await log("Parolni almashtirish rad etildi", u.login, "hozirgi parol noto'g'ri");
+        return back("/parolim", false, "Hozirgi parol noto'g'ri");
+      }
+      if (yangi.length < 8) return back("/parolim", false, "Yangi parol kamida 8 belgi");
+      if (yangi !== (f.get("takror") ?? "")) return back("/parolim", false, "Yangi parol va takrori bir xil emas");
+      if (yangi === f.get("eski")) return back("/parolim", false, "Yangi parol eskisidan farq qilsin");
+      u.passHash = hashPassword(yangi);
+      delete u.mustChange;
+      await a.saveUsers(users);
+      await log("Parol almashtirildi", u.login, "o'zi");
+      return back("/", true, "Parol almashtirildi");
+    }
+
     case "/bolim": {
       need(can.editPeople(c.user));
       const list = await a.departments();
@@ -329,6 +349,13 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
         return errors.length ? back("/sozlamalar", false, `Yuborilmadi. ${errors.join(". ")}`)
           : back("/sozlamalar", true, "Sinov xabari yuborildi. Telegram'da kelganini tekshiring.");
       }
+      if (amal === "servis") {
+        need(can.users(c.user));
+        const off = f.get("servis") !== "1";
+        await a.saveSettings({ ...cur, serviceAccessOff: off || null });
+        if (!!cur.serviceAccessOff !== off) await log(off ? "Servis kirishi o'chirildi" : "Servis kirishi yoqildi", "tizim");
+        return back("/sozlamalar", true, off ? "Servis kirishi o'chirildi" : "Servis kirishi yoqildi");
+      }
       const time = (f.get("hisobot") ?? "").trim();
       const mode = f.get("hisobot_rejim") ?? "env";
       if (mode === "vaqt" && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(time)) return back("/sozlamalar", false, "Hisobot vaqti HH:MM ko'rinishida bo'lsin");
@@ -342,6 +369,7 @@ export async function handlePost(c: Ctx, path: string, f: URLSearchParams, ip: s
         telegramChatIds: chats.length ? chats : null,
         dailyReportTime: mode === "vaqt" ? time : mode === "yoq" ? "" : null,
         lang: f.get("til") === "ru" ? "ru" : null,
+        serviceAccessOff: cur.serviceAccessOff ?? null,
       };
       await a.saveSettings(next);
       const changes: string[] = [];

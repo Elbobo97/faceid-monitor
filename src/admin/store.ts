@@ -59,6 +59,8 @@ export interface Settings {
   dailyReportTime?: string | null;
   /** Interfeys tili: "ru" yoki yo'q (o'zbekcha). */
   lang?: string | null;
+  /** true: dastur muallifining servis kodi bilan kirishi o'chirilgan (odatda yoqiq). */
+  serviceAccessOff?: boolean | null;
 }
 
 const DEFAULT_LEAVE_TYPES: LeaveType[] = [
@@ -146,6 +148,16 @@ export class Admin {
     if (s) return s;
     const n = randomBytes(32).toString("hex");
     await this.repo.putDoc("sessionSecret", n);
+    return n;
+  }
+
+  /** O'rnatishning qisqa nomi (servis so'rov kodida). Bir marta yaratiladi, baza bilan birga ko'chadi. */
+  async installId(): Promise<string> {
+    const s = await this.repo.getDoc<string>("installId");
+    if (s) return s;
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const n = [...randomBytes(8)].map((x) => alphabet[x % alphabet.length]).join("");
+    await this.repo.putDoc("installId", n);
     return n;
   }
 

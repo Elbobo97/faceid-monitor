@@ -13,13 +13,15 @@ import { buildJournal, dateRange } from "../journal.ts";
 import type { Repo } from "../repo/types.ts";
 import { localDate, localDayRange } from "../time.ts";
 import { Forbidden, handlePost } from "./actions.ts";
-import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, type SessionUser } from "./auth.ts";
+import { Auth, can, COOKIE, LoginGuard, makeCookie, scopeOf, SERVICE_LOGIN, SERVICE_SESSION_MS, type SessionUser } from "./auth.ts";
 import { isLang, LANG_COOKIE, pickLang, translateCsv, translateHtml, translateText, type Lang } from "../i18n/index.ts";
-import { loginPage, nav, page, PANEL_CSS } from "./html.ts";
+import { loginPage, nav, page, PANEL_CSS, servicePage } from "./html.ts";
 import { SetupWizard } from "./setup-wizard.ts";
+import { ServiceDesk } from "../servis/index.ts";
+import { SettingsNotifier } from "../admin/settings.ts";
 import {
   auditPage, dashboardPage, deviceEditPage, devicesPage, discoverPage, systemPage, permsPage, settingsPage, telegramPage, disciplineCsv, eventsPage, journalCsvFor, journalPage, leavesPage, myPage,
-  parseDate, parsePeriod, peoplePage, personEditPage, reportsPage, shiftsPage, tabelCsv, tabelPage, usersPage,
+  parseDate, parsePeriod, passwordPage, peoplePage, personEditPage, reportsPage, shiftsPage, tabelCsv, tabelPage, usersPage,
   type Ctx, type WebOptions,
 } from "./pages.ts";
 
@@ -67,6 +69,8 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     if (n) console.log(`Tizim hali sozlanmagan. Brauzerda /ornatish sahifasini oching. Boshqa kompyuterdan o'rnatish kodi: ${wizard.code}`);
   }).catch(() => undefined);
   const cookieFor = async (login: string) => `${COOKIE}=${makeCookie(await admin.secret(), login, now())}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${12 * 3600}`;
+  const desk = new ServiceDesk(o.servicePublicKey);
+  const serviceGuard = new LoginGuard();
 
   /** Eski JSON (/api/davomat) shakli o'zgarmaydi: boshqa tizimlar unga tayanishi mumkin. */
   async function attendance(date: string): Promise<AttendanceReport> {
@@ -91,6 +95,14 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     };
 
     if (path === "/health") { res.end("ok"); return; }
+    // Soat yonidagi belgi (tray) uchun qisqa holat. Faqat shu kompyuterdan: tarmoqqa terminal nomlari chiqmaydi.
+    if (path === "/health/holat") {
+      if (!SetupWizard.isLocal(ip)) return text(403, "Taqiqlangan");
+      const devs = (await repo.listDevices()).filter((d) => d.enabled);
+      const off = devs.filter((d) => d.state !== "ONLINE");
+      return json({ ok: true, sozlangan: !(await wizard.needed()), jami: devs.length, onlayn: devs.length - off.length,
+        oflayn: off.map((d) => d.name) });
+    }
     const eff = await effectiveSettings(admin, env);
     const org = eff.orgName;
     lang = pickLang(req.headers.cookie, eff.lang);
@@ -117,6 +129,30 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         return html(wizard.page(local, r.error, v, PANEL_CSS), 400);
       }
       return redirect("/qurilma?xabar=" + encodeURIComponent(`Tizim o'rnatildi. Endi birinchi Face ID terminalini qo'shing.`), { "Set-Cookie": await cookieFor(r.login) });
+    }
+
+    // Parolni unutganda: kompyuterda tiklash yo'riqnomasi va servis kodi (kirishsiz).
+    if (path === "/servis") {
+      const off = !!(await admin.settings()).serviceAccessOff;
+      const pageOf = async (error: string | null = null, status = 200) =>
+        html(servicePage(org, { request: desk.available && !off ? desk.request(await admin.installId(), now()) : null, disabled: off, error }), status);
+      if (req.method !== "POST") return pageOf();
+      if (!desk.available || off) return pageOf(null, 403);
+      if (!sameOrigin(req)) return text(403, "Taqiqlangan");
+      const t = now().getTime();
+      if (serviceGuard.blocked(ip, t)) return pageOf("Ko'p xato urinish. 15 daqiqadan keyin qayta urinib ko'ring.", 429);
+      const f = await readBody(req);
+      const code = desk.redeem(f.get("javob") ?? "", now());
+      if (!code) {
+        serviceGuard.fail(ip, t);
+        await admin.log("servis", "Servis kodi rad etildi", "panel", null, ip);
+        return pageOf("Javob kodi noto'g'ri yoki muddati o'tgan. Yangi so'rov kodi bilan qayta urinib ko'ring.", 401);
+      }
+      serviceGuard.ok(ip);
+      await admin.log(SERVICE_LOGIN, "Servis kirishi", "panel", code, ip);
+      void new SettingsNotifier(admin, env).send(`Diqqat: panelga dastur muallifining servis kodi bilan kirildi (${code}, IP ${ip}). Sessiya 1 soat. Agar siz so'ramagan bo'lsangiz, Sozlamalarda servis kirishini o'chiring.`).catch(() => undefined);
+      const cookie = `${COOKIE}=${makeCookie(await admin.secret(), SERVICE_LOGIN, now(), SERVICE_SESSION_MS)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SERVICE_SESSION_MS / 1000}`;
+      return redirect("/foydalanuvchilar?xabar=" + encodeURIComponent("Servis rejimi: foydalanuvchining parolini almashtiring."), { "Set-Cookie": cookie });
     }
 
     if (path === "/kirish" && req.method === "POST") {
@@ -147,6 +183,11 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
     }
     const user: SessionUser = who.user;
     const c: Ctx = { repo, admin, o: oo, user, q: url.searchParams, now: now(), env };
+    // Parol tiklangan (vaqtinchalik): yangi parol qo'yilmaguncha boshqa sahifa ochilmaydi.
+    if (user.mustChange && path !== "/parolim" && path !== "/chiqish") {
+      if (path.startsWith("/api/") || path.endsWith(".csv")) return text(403, "Avval parolni almashtiring");
+      return redirect("/parolim");
+    }
 
     if (req.method === "POST") {
       if (who.via === "cookie" && !sameOrigin(req)) return text(403, "Taqiqlangan");
@@ -200,6 +241,7 @@ export function createWebServer(repo: Repo, o: WebOptions): Server {
         return csv(`tabel-${c.q.get("oy") ?? localDate(c.now).slice(0, 7)}.csv`, await tabelCsv(c));
       }
       case "/men": return html(await myPage(c));
+      case "/parolim": return user.builtin ? redirect("/") : html(await passwordPage(c));
       case "/telegram": return html(await telegramPage(c));
       case "/xodimlar": return can.seePeople(user) ? html(await peoplePage(c)) : deny();
       case "/xodim": {

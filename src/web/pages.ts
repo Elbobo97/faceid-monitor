@@ -34,6 +34,8 @@ export interface WebOptions {
   /** Tizim holati sahifasi uchun: SQLite fayli (PostgreSQL bo'lsa yo'q) va zaxira papkasi. */
   dbFile?: string | null;
   backupDir?: string;
+  /** Servis kodi uchun ochiq kalit (testlarda boshqasi beriladi). Yo'q bo'lsa: src/servis/kalit.ts dagisi. */
+  servicePublicKey?: string;
 }
 
 export interface Ctx {
@@ -655,7 +657,23 @@ export async function settingsPage(c: Ctx): Promise<string> {
     ${await botBox(c)}
     ${can.users(c.user) ? `<div class="box"><h2>Zaxira nusxa</h2><p class="small mut" style="margin-top:0">Butun baza (xodimlar, o'tishlar, sozlamalar, foydalanuvchilar) bitta faylga yuklanadi. Uni xavfsiz joyda saqlang: ichida shaxsiy ma'lumotlar bor.
       Terminal parollari shifrlangan; ularni qayta tiklash uchun .env dagi SECRET_KEY yoki secret.key fayli ham kerak.</p><a class="btn ghost" href="/zaxira">Zaxira nusxani yuklab olish</a></div>` : ""}
+    ${can.users(c.user) ? `<form class="box" method="post" action="/sozlamalar"><h2>Parolni unutganda yordam</h2>
+      <p class="small mut" style="margin-top:0">Hamma administrator parolini unutsa: tizim o'rnatilgan kompyuterda Start → Face ID nazorati → Parolni tiklash (administrator ruxsati bilan).
+      Servis kirishi yoqiq bo'lsa, dastur muallifi ham masofadan yordam bera oladi: kirish sahifasidagi so'rov kodiga u bir martalik javob kodini beradi (bir soatlik sessiya). Har bir servis kirishi audit jurnalga yoziladi va Telegram'ga xabar boradi.</p>
+      <label><span><input type="checkbox" name="servis" value="1"${s.serviceAccessOff ? "" : " checked"}> Dastur muallifining servis kirishiga ruxsat</span></label>
+      <div class="f" style="margin:0"><button name="amal" value="servis">Saqlash</button></div></form>` : ""}
     <div class="box"><h2>Faqat .env faylida</h2><p class="small mut" style="margin:0">Ma'lumotlar bazasi, panel porti, <b>${esc(c.o.user)}</b> foydalanuvchisining paroli, terminallarni tekshirish oralig'i va asosiy ish vaqti (WORK_START, WORK_END, WORK_DAYS) .env faylida qoladi: ular o'zgarsa tizimni qayta ishga tushirish kerak. Asosiy smenani Smenalar sahifasida ham tahrirlash mumkin.</p></div>`);
+}
+
+/** O'z parolini almashtirish. Parol tiklangan bo'lsa (vaqtinchalik), panelning boshqa sahifalari shu yerga yo'naltiriladi. */
+export async function passwordPage(c: Ctx): Promise<string> {
+  return render(c, "Parolni almashtirish", "", `
+    ${c.user.mustChange ? `<div class="notice">Parolingiz tiklangan. Davom etish uchun o'zingizning yangi parolingizni qo'ying.</div>` : ""}
+    <form class="box" method="post" action="/parolim" style="max-width:460px">
+      <label>Hozirgi parol${c.user.mustChange ? " (vaqtinchalik)" : ""}<input name="eski" type="password" autocomplete="current-password" required></label>
+      <label>Yangi parol (kamida 8 belgi)<input name="yangi" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Yangi parol, takror<input name="takror" type="password" autocomplete="new-password" minlength="8" required></label>
+      <div class="f" style="margin:0"><button>Saqlash</button></div></form>`);
 }
 
 // ---------- Telegram bot ----------

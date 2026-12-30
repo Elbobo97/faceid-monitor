@@ -88,6 +88,8 @@ export interface User {
   /** scrypt$tuz$xesh */
   passHash: string;
   active: boolean;
+  /** Parol tiklangan (vaqtinchalik): keyingi kirishda yangi parol qo'yish majburiy. */
+  mustChange?: boolean;
 }
 
 export interface AuditEntry {

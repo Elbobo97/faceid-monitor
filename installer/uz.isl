@@ -1,0 +1,64 @@
+; O'zbekcha (lotin) o'rnatish oynasi. Default.isl ustidan yoziladi: bu yerda yo'q matn inglizcha qoladi.
+
+[LangOptions]
+LanguageName=O'zbekcha
+LanguageID=$0443
+LanguageCodePage=0
+
+[Messages]
+SetupAppTitle=O'rnatish
+SetupWindowTitle=O'rnatish: %1
+UninstallAppTitle=O'chirish
+UninstallAppFullTitle=%1: o'chirish
+SelectLanguageTitle=O'rnatish tili
+SelectLanguageLabel=O'rnatish paytida qaysi til ishlatilsin:
+ButtonBack=< Orqaga
+ButtonNext=Keyingi >
+ButtonInstall=O'rnatish
+ButtonOK=OK
+ButtonCancel=Bekor qilish
+ButtonYes=Ha
+ButtonNo=Yo'q
+ButtonFinish=Tayyor
+ButtonBrowse=Tanlash...
+ButtonNewFolder=Yangi papka
+BrowseDialogTitle=Papkani tanlang
+BrowseDialogLabel=Ro'yxatdan papkani tanlang va OK ni bosing.
+ExitSetupTitle=O'rnatishdan chiqish
+ExitSetupMessage=O'rnatish tugamadi. Hozir chiqsangiz, dastur o'rnatilmaydi.%n%nO'rnatishdan chiqasizmi?
+WelcomeLabel1=[name] o'rnatish ustasiga xush kelibsiz
+WelcomeLabel2=Kompyuterga [name/ver] o'rnatiladi.%n%nTizim fonda ishlaydi: Windows yonishi bilan terminallardan davomat yig'iladi, panel brauzerda ochiladi.
+WizardSelectDir=O'rnatish papkasi
+SelectDirDesc=[name] qayerga o'rnatilsin?
+SelectDirLabel3=[name] quyidagi papkaga o'rnatiladi. Baza va sozlamalar ham shu papkada saqlanadi.
+SelectDirBrowseLabel=Davom etish uchun "Keyingi" ni bosing. Boshqa papka kerak bo'lsa, "Tanlash..." ni bosing.
+DiskSpaceGBLabel=Kamida [gb] GB bo'sh joy kerak.
+DiskSpaceMBLabel=Kamida [mb] MB bo'sh joy kerak.
+WizardSelectTasks=Qo'shimcha imkoniyatlar
+SelectTasksDesc=Yana nimalar qilinsin?
+SelectTasksLabel2=Keraklisini belgilang va "Keyingi" ni bosing.
+WizardReady=O'rnatishga tayyor
+ReadyLabel1=[name] kompyuterga o'rnatilishga tayyor.
+ReadyLabel2a=Boshlash uchun "O'rnatish" ni bosing, sozlamalarni o'zgartirish uchun "Orqaga" ni bosing.
+ReadyLabel2b=Boshlash uchun "O'rnatish" ni bosing.
+ReadyMemoDir=O'rnatish papkasi:
+ReadyMemoTasks=Qo'shimcha imkoniyatlar:
+WizardPreparing=Tayyorlanmoqda
+PreparingDesc=[name] o'rnatishga tayyorlanmoqda.
+WizardInstalling=O'rnatilmoqda
+InstallingLabel=[name] o'rnatilmoqda, biroz kuting.
+FinishedHeadingLabel=O'rnatish tugadi
+FinishedLabelNoIcons=[name] kompyuterga o'rnatildi.
+FinishedLabel=[name] kompyuterga o'rnatildi va fonda ishga tushdi. Panel ish stolidagi va Start menyusidagi yorliq bilan ochiladi.
+ClickFinish=Chiqish uchun "Tayyor" ni bosing.
+StatusExtractFiles=Fayllar ko'chirilmoqda...
+StatusCreateIcons=Yorliqlar yaratilmoqda...
+StatusCreateRegistryEntries=Ro'yxatga yozilmoqda...
+StatusSavingUninstall=O'chirish ma'lumoti saqlanmoqda...
+StatusRunProgram=O'rnatish yakunlanmoqda...
+ConfirmUninstall=%1 kompyuterdan o'chirilsinmi?
+WizardUninstalling=O'chirilmoqda
+StatusUninstalling=%1 o'chirilmoqda...
+UninstallStatusLabel=%1 o'chirilmoqda, biroz kuting.
+UninstalledAll=%1 kompyuterdan o'chirildi.
+UninstalledMost=%1 o'chirildi.%n%nBa'zi fayllarni o'chirib bo'lmadi, ularni qo'lda o'chirish mumkin.

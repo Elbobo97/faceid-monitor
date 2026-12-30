@@ -82,7 +82,7 @@ footer { color: var(--muted); font-size: 13px; text-align: center }
 
   <section aria-labelledby="paket">
     <h2 id="paket">Paketni tayyorlash <span class="when">bir marta, o'z kompyuteringizda</span></h2>
-    <p>Loyiha papkasida <code>npm run paket</code> buyrug'ini bering. <code>dist</code> papkasida <code>faceid-monitor-0.3.0-windows.zip</code> paydo bo'ladi: ichida dastur, Node.js va kerakli paketlar bor. Uni flesh-diskka yozing. Paketda hech qanday tashkilotning ma'lumoti yo'q, uni hamma joyda ishlatish mumkin.</p>
+    <p>Loyiha papkasida <code>npm run setup-exe</code> buyrug'ini bering (kompyuteringizda Inno Setup 6 bo'lishi kerak). <code>dist</code> papkasida <code>FaceID-Monitor-Setup-0.4.0.exe</code> paydo bo'ladi: bitta fayl, ichida dastur, Node.js va kerakli paketlar bor. Shu buyruq yonida ZIP paket ham yasaladi, u Setup.exe ishlatib bo'lmaydigan joylar uchun. Ikkalasida ham hech qanday tashkilotning ma'lumoti yo'q, ularni hamma joyda ishlatish mumkin. Flesh-diskka yozing.</p>
   </section>
 
   <section aria-labelledby="terminal">
@@ -97,7 +97,8 @@ footer { color: var(--muted); font-size: 13px; text-align: center }
   <section aria-labelledby="ornatish">
     <h2 id="ornatish">Kompyuterga o'rnatish <span class="when">10 daqiqa</span></h2>
     <ol class="steps">
-      <li><div><b>ZIP ni oching</b> masalan <code>C:\FaceID</code> ga. Ish stoli yoki Yuklamalar papkasiga emas: u yerdan foydalanuvchi o'chirib yuborishi mumkin.</div></li>
+      <li><div><b>Setup.exe ni ishga tushiring.</b> Til (o'zbekcha yoki ruscha) tanlanadi, papka odatda <code>C:\FaceID</code>. "Panelni ichki tarmoqdagi boshqa kompyuterlardan ham ochish" ni rahbarlar o'z kompyuteridan ochmoqchi bo'lsa belgilang. O'rnatuvchi fon xizmatini, soat yonidagi holat belgisini va yorliqlarni o'zi qo'yadi, oxirida o'rnatish ustasini ochadi. Shunda keyingi uch qadam (ZIP, ORNATISH.bat, avtostart) kerak emas: "Brauzerda o'rnatish ustasi ochiladi" qadamidan davom eting. Windows "Kompyuteringiz himoyalandi" desa: "Batafsil" → "Baribir ishga tushirish".</div></li>
+      <li><div><b>Yoki ZIP ni oching</b> masalan <code>C:\FaceID</code> ga. Ish stoli yoki Yuklamalar papkasiga emas: u yerdan foydalanuvchi o'chirib yuborishi mumkin.</div></li>
       <li><div><b><code>ORNATISH.bat</code> ni bosing.</b> U sozlamalar faylini va shifrlash kalitini yaratadi, band bo'lmagan portni tanlaydi (odatda 8090).</div></li>
       <li><div><b>"Kompyuter yonganda o'zi ishga tushsinmi?"</b> savoliga <kbd>ha</kbd> deng va administrator ruxsatini bering. Keyin panel boshqa kompyuterlardan ham ochilsinmi, deb so'raydi: rahbarlar o'z kompyuteridan ochmoqchi bo'lsa, <kbd>ha</kbd>.</div></li>
       <li><div><b>Brauzerda o'rnatish ustasi ochiladi.</b> Tashkilot nomi, turi, ish vaqti, dam olish kunlari, bo'limlar va tashkilot administratorining hisobi. Ish stolida "Face ID nazorati" yorlig'i paydo bo'ladi.</div></li>
@@ -135,6 +136,7 @@ footer { color: var(--muted); font-size: 13px; text-align: center }
     <div class="tbl"><table>
       <thead><tr><th>Belgi</th><th>Sabab va yechim</th></tr></thead>
       <tbody>
+        <tr><td>Administrator parolini unutdi</td><td>Tizim o'rnatilgan kompyuterda: Start → Face ID nazorati → Parolni tiklash (ZIP bilan o'rnatilgan bo'lsa <code>windows\parol-tiklash.bat</code>). Foydalanuvchini tanlaysiz, vaqtinchalik parol olasiz, kirgach yangi parol so'raladi. Kompyuterga kira olmasangiz: kirish sahifasida "Parolni unutdingizmi?" → so'rov kodini dastur muallifiga yuboring, u javob kodini beradi.</td></tr>
         <tr><td>Javob yo'q</td><td>Terminalga yo'l yopiq: IP to'g'rimi, boshqa VLAN bo'lsa 80-port ochilganmi. Kompyuterdan brauzerda terminal IP manzilini oching.</td></tr>
         <tr><td>Login yoki parol noto'g'ri</td><td>Monitor foydalanuvchisi paroli. Tizim 15 daqiqa qayta urinmaydi, aks holda terminal foydalanuvchini bloklaydi.</td></tr>
         <tr><td>Hamma "kech keldi"</td><td>Terminal soati yoki ish boshlanish vaqti noto'g'ri. Smenalar sahifasida tekshiring.</td></tr>
@@ -148,7 +150,7 @@ footer { color: var(--muted); font-size: 13px; text-align: center }
     <h2 id="keyin">Keyin</h2>
     <div class="cols">
       <div><h3>Zaxira nusxa</h3><p>Har kuni 02:30 da <code>data\zaxira</code> ga olinadi, 30 kunligi saqlanadi. Oyda bir marta shu papkani boshqa diskka ko'chirish tavsiya qilinadi.</p></div>
-      <div><h3>Yangilash</h3><p>Yangi paketni boshqa papkaga oching va undagi <code>YANGILASH.bat</code> ni bosing. Ma'lumotlar va sozlamalar joyida qoladi, oldin zaxira olinadi.</p></div>
+      <div><h3>Yangilash</h3><p>Setup.exe bilan o'rnatilgan bo'lsa, yangi versiyaning Setup.exe sini ishga tushiring. ZIP bilan o'rnatilgan bo'lsa, yangi paketni boshqa papkaga oching va undagi <code>YANGILASH.bat</code> ni bosing. Ma'lumotlar va sozlamalar joyida qoladi, oldin zaxira olinadi.</p></div>
       <div><h3>Ko'chirish</h3><p>Yangi kompyuterga butun papkani (<code>data</code> va <code>.env</code> bilan) ko'chiring va <code>ORNATISH.bat</code> ni bosing.</p></div>
     </div>
   </section>
