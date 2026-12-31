@@ -1,0 +1,159 @@
+<title>Face ID o'rnatish qo'llanmasi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Maket: bitta ustunli ish qo'llanmasi; har bosqich chap tomonda vaqt va kim bajarishi bilan, belgilash ro'yxatlari bosib chiqarishga mos. */
+:root {
+  --bg: #f6f7f4; --paper: #ffffff; --ink: #1b2422; --muted: #5d6a66; --line: #dde3df;
+  --accent: #0f6e63; --accent-soft: #e2f1ee; --warn: #9a5b00; --warn-soft: #fbf0dc;
+  --f-display: "Segoe UI Semibold", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --f-body: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --f-mono: Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121715; --paper: #19201e; --ink: #e4ebe8; --muted: #9aa8a3; --line: #2c3633;
+  --accent: #5cc3b3; --accent-soft: #173430; --warn: #f0b860; --warn-soft: #33281a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121715; --paper: #19201e; --ink: #e4ebe8; --muted: #9aa8a3; --line: #2c3633;
+  --accent: #5cc3b3; --accent-soft: #173430; --warn: #f0b860; --warn-soft: #33281a; color-scheme: dark }
+
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15.5px/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px }
+.wrap { max-width: 860px; margin: 0 auto; display: grid; gap: 22px }
+header.top { display: grid; gap: 8px; padding-block: 6px 4px }
+.eyebrow { font: 600 12px/1 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent) }
+h1 { font: 700 clamp(26px, 4vw, 34px)/1.15 var(--f-display); margin: 0; text-wrap: balance; letter-spacing: -.01em }
+.lead { color: var(--muted); margin: 0; max-width: 64ch }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--muted) }
+.facts b { color: var(--ink); font-weight: 600 }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; display: grid; gap: 12px; min-width: 0 }
+h2 { font: 650 19px/1.3 var(--f-display); margin: 0; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; text-wrap: balance }
+h2 .when { font: 500 12.5px/1 var(--f-body); color: var(--muted); letter-spacing: .02em }
+h3 { font: 600 15px/1.35 var(--f-display); margin: 6px 0 0 }
+p { margin: 0; max-width: 68ch }
+ol, ul { margin: 0; padding-left: 22px; display: grid; gap: 6px }
+.steps { counter-reset: s; list-style: none; padding: 0; gap: 12px }
+.steps > li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start }
+.steps > li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+  font: 700 13px/26px var(--f-body); text-align: center; font-variant-numeric: tabular-nums }
+.steps > li > div { min-width: 0; display: grid; gap: 4px }
+.check { list-style: none; padding: 0; gap: 8px }
+.check li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: start }
+.check li::before { content: ""; width: 14px; height: 14px; margin-top: 4px; border: 1.5px solid var(--muted); border-radius: 3px }
+code, kbd { font: 13.5px var(--f-mono); background: var(--accent-soft); color: var(--ink); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere }
+.note { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 10px 14px; border-radius: 0 8px 8px 0; font-size: 14.5px }
+.note b { color: var(--warn) }
+.tbl { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; min-width: 520px }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top }
+th { font: 600 12px/1.3 var(--f-body); text-transform: uppercase; letter-spacing: .05em; color: var(--muted) }
+td:first-child { white-space: nowrap; font-weight: 600 }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px }
+.cols > div { min-width: 0; display: grid; gap: 6px; align-content: start }
+footer { color: var(--muted); font-size: 13px; text-align: center }
+@media print { body { background: #fff; padding: 0 } section { border: 0; padding: 10px 0; break-inside: avoid } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">O'rnatuvchi uchun · versiya 0.3</div>
+    <h1>Face ID nazoratini yangi tashkilotga o'rnatish</h1>
+    <p class="lead">Hikvision Face ID terminallaridan davomat yig'adigan tizimni oddiy Windows kompyuterga, internetsiz, taxminan 30 daqiqada o'rnatish va topshirish tartibi.</p>
+    <ul class="facts">
+      <li><b>Kerak:</b> Windows 10/11 kompyuter, flesh-disk, terminallar IP manzillari</li>
+      <li><b>Internet:</b> shart emas</li>
+      <li><b>Administrator huquqi:</b> faqat avtostart uchun</li>
+    </ul>
+  </header>
+
+  <section aria-labelledby="oldin">
+    <h2 id="oldin">Bormasdan oldin <span class="when">telefon yoki xat orqali so'rang</span></h2>
+    <ul class="check">
+      <li>Tizim turadigan kompyuter: doim yoniq, uyqu rejimi o'chiq, diskda kamida 10 GB bo'sh joy.</li>
+      <li>Terminallar ro'yxati: qayerda turgani, kirishmi yoki chiqishmi. IP manzillari ma'lum bo'lsa yaxshi, bo'lmasa joyida tarmoqdan qidirasiz.</li>
+      <li>Terminallarning <b>admin</b> paroli (faqat alohida monitor foydalanuvchisini ochish uchun; tizimga kiritilmaydi).</li>
+      <li>Terminallar boshqa VLAN'da bo'lsa: tarmoq administratori kompyuterdan terminallarning 80-portiga yo'l ochib qo'ysin.</li>
+      <li>Ish vaqti, shanba qisqa kunmi, dam olish kunlari.</li>
+      <li>Bo'limlar ro'yxati va rahbarlar (kimga panel yoki Telegram kerak).</li>
+      <li>Telegram kerak bo'lsa: @BotFather dan bot tokeni va ogohlantirish boradigan guruh.</li>
+      <li>Rahbariyatning roziligi: tizim xodimlarning kirib-chiqish vaqtini saqlaydi.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="paket">
+    <h2 id="paket">Paketni tayyorlash <span class="when">bir marta, o'z kompyuteringizda</span></h2>
+    <p>Loyiha papkasida <code>npm run setup-exe</code> buyrug'ini bering (kompyuteringizda Inno Setup 6 bo'lishi kerak). <code>dist</code> papkasida <code>FaceID-Monitor-Setup-0.4.0.exe</code> paydo bo'ladi: bitta fayl, ichida dastur, Node.js va kerakli paketlar bor. Shu buyruq yonida ZIP paket ham yasaladi, u Setup.exe ishlatib bo'lmaydigan joylar uchun. Ikkalasida ham hech qanday tashkilotning ma'lumoti yo'q, ularni hamma joyda ishlatish mumkin. Flesh-diskka yozing.</p>
+  </section>
+
+  <section aria-labelledby="terminal">
+    <h2 id="terminal">Terminallarda <span class="when">har bir terminal uchun 3 daqiqa</span></h2>
+    <ol class="steps">
+      <li><div><b>Monitor foydalanuvchisini oching.</b> Terminalning veb sahifasida (brauzerda terminal IP manzili) Configuration → User Management → Add: nomi <code>monitor</code>, kuchli parol. Tizimga admin parolini bermang.</div></li>
+      <li><div><b>Vaqtni tekshiring.</b> Toshkent vaqti (UTC+05:00) yoki NTP. Soat noto'g'ri bo'lsa, davomat ham noto'g'ri chiqadi.</div></li>
+      <li><div><b>ISAPI yoqilganini tekshiring.</b> Network → Advanced → Integration Protocol. Ko'p modellarda odatda yoqiq turadi.</div></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="ornatish">
+    <h2 id="ornatish">Kompyuterga o'rnatish <span class="when">10 daqiqa</span></h2>
+    <ol class="steps">
+      <li><div><b>Setup.exe ni ishga tushiring.</b> Til (o'zbekcha yoki ruscha) tanlanadi, papka odatda <code>C:\FaceID</code>. "Panelni ichki tarmoqdagi boshqa kompyuterlardan ham ochish" ni rahbarlar o'z kompyuteridan ochmoqchi bo'lsa belgilang. O'rnatuvchi fon xizmatini, soat yonidagi holat belgisini va yorliqlarni o'zi qo'yadi, oxirida o'rnatish ustasini ochadi. Shunda keyingi uch qadam (ZIP, ORNATISH.bat, avtostart) kerak emas: "Brauzerda o'rnatish ustasi ochiladi" qadamidan davom eting. Windows "Kompyuteringiz himoyalandi" desa: "Batafsil" → "Baribir ishga tushirish".</div></li>
+      <li><div><b>Yoki ZIP ni oching</b> masalan <code>C:\FaceID</code> ga. Ish stoli yoki Yuklamalar papkasiga emas: u yerdan foydalanuvchi o'chirib yuborishi mumkin.</div></li>
+      <li><div><b><code>ORNATISH.bat</code> ni bosing.</b> U sozlamalar faylini va shifrlash kalitini yaratadi, band bo'lmagan portni tanlaydi (odatda 8090).</div></li>
+      <li><div><b>"Kompyuter yonganda o'zi ishga tushsinmi?"</b> savoliga <kbd>ha</kbd> deng va administrator ruxsatini bering. Keyin panel boshqa kompyuterlardan ham ochilsinmi, deb so'raydi: rahbarlar o'z kompyuteridan ochmoqchi bo'lsa, <kbd>ha</kbd>.</div></li>
+      <li><div><b>Brauzerda o'rnatish ustasi ochiladi.</b> Tashkilot nomi, turi, ish vaqti, dam olish kunlari, bo'limlar va tashkilot administratorining hisobi. Ish stolida "Face ID nazorati" yorlig'i paydo bo'ladi.</div></li>
+      <li><div><b>Terminallarni qo'shing.</b> Qurilmalar → Tarmoqdan qidirish. Shu tarmoqdagilar SADP orqali o'zi topiladi; boshqa VLAN'dagilarni IP oralig'i bilan qidiring. "Qo'shish" → monitor login va paroli → "Ulanishni tekshirish" → "Saqlash".</div></li>
+      <li><div><b>Bir daqiqa kuting.</b> Xodimlar ro'yxati va oxirgi 3 kunlik o'tishlar terminallardan o'zi tushadi.</div></li>
+    </ol>
+    <div class="note"><b>Faollashtirilmagan terminal.</b> Qidiruvda "faollashtirilmagan" deb chiqsa, avval SADP Tool yoki iVMS-4200 da unga admin parol qo'ying, keyin monitor foydalanuvchisini oching.</div>
+  </section>
+
+  <section aria-labelledby="sozlash">
+    <h2 id="sozlash">Topshirishdan oldin sozlash <span class="when">10 daqiqa, tashkilot vakili bilan</span></h2>
+    <div class="cols">
+      <div><h3>Xodimlar</h3><p>Xodimlar sahifasida har biriga bo'lim bering. Davomati yuritilmaydiganlarni (rahbar, ijarachilar) belgilang.</p></div>
+      <div><h3>Smenalar</h3><p>Asosiy ish vaqti ustadan olinadi. Qo'riqchi yoki navbatchilar uchun tungi smena qo'shib, bo'limga biriktiring.</p></div>
+      <div><h3>Foydalanuvchilar</h3><p>Rahbarlarga "Bo'lim boshlig'i" rolida hisob oching, bo'limini belgilang. Kim nimani ko'rishini Ruxsatlar sahifasida o'zgartirish mumkin.</p></div>
+      <div><h3>Telegram</h3><p>Sozlamalarda bot tokeni va ogohlantirish chatini kiriting, "Sinov xabarini yuborish" ni bosing. Rahbarlarga botni ulashni ko'rsating.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="tekshirish">
+    <h2 id="tekshirish">Ketishdan oldin tekshiring</h2>
+    <ul class="check">
+      <li>Qurilmalar sahifasida hamma terminal "ishlayapti".</li>
+      <li>Kimdir terminaldan o'tsin: bir daqiqada Davomat jurnalida ko'rinadi.</li>
+      <li>Tizim holati sahifasida hamma qatorda "joyida".</li>
+      <li>Kompyuterni qayta yoqing: panel o'zi ochiladi (avtostart).</li>
+      <li>Rahbar o'z kompyuteridan panelni ochib, faqat o'z bo'limini ko'radi.</li>
+      <li>Telegram sinov xabari keldi.</li>
+      <li><code>.env</code> faylini (ichida shifrlash kaliti) tashkilotning ishonchli joyiga nusxalab bering.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="muammo">
+    <h2 id="muammo">Ko'p uchraydigan muammolar</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Belgi</th><th>Sabab va yechim</th></tr></thead>
+      <tbody>
+        <tr><td>Administrator parolini unutdi</td><td>Tizim o'rnatilgan kompyuterda: Start → Face ID nazorati → Parolni tiklash (ZIP bilan o'rnatilgan bo'lsa <code>windows\parol-tiklash.bat</code>). Foydalanuvchini tanlaysiz, vaqtinchalik parol olasiz, kirgach yangi parol so'raladi. Kompyuterga kira olmasangiz: kirish sahifasida "Parolni unutdingizmi?" → so'rov kodini dastur muallifiga yuboring, u javob kodini beradi.</td></tr>
+        <tr><td>Javob yo'q</td><td>Terminalga yo'l yopiq: IP to'g'rimi, boshqa VLAN bo'lsa 80-port ochilganmi. Kompyuterdan brauzerda terminal IP manzilini oching.</td></tr>
+        <tr><td>Login yoki parol noto'g'ri</td><td>Monitor foydalanuvchisi paroli. Tizim 15 daqiqa qayta urinmaydi, aks holda terminal foydalanuvchini bloklaydi.</td></tr>
+        <tr><td>Hamma "kech keldi"</td><td>Terminal soati yoki ish boshlanish vaqti noto'g'ri. Smenalar sahifasida tekshiring.</td></tr>
+        <tr><td>Panel ochilmaydi</td><td>Tizim to'xtagan: <code>windows\2-ishga-tushirish.bat</code> bilan oching va oynadagi xatoni o'qing. Jurnal: <code>logs\faceid.log</code>.</td></tr>
+        <tr><td>Boshqa kompyuterdan ochilmaydi</td><td>Windows tarmoq ekrani: <code>windows\3-avtostart-yoqish.bat</code> ni administrator sifatida qayta ishga tushirib, portni oching.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="keyin">
+    <h2 id="keyin">Keyin</h2>
+    <div class="cols">
+      <div><h3>Zaxira nusxa</h3><p>Har kuni 02:30 da <code>data\zaxira</code> ga olinadi, 30 kunligi saqlanadi. Oyda bir marta shu papkani boshqa diskka ko'chirish tavsiya qilinadi.</p></div>
+      <div><h3>Yangilash</h3><p>Setup.exe bilan o'rnatilgan bo'lsa, yangi versiyaning Setup.exe sini ishga tushiring. ZIP bilan o'rnatilgan bo'lsa, yangi paketni boshqa papkaga oching va undagi <code>YANGILASH.bat</code> ni bosing. Ma'lumotlar va sozlamalar joyida qoladi, oldin zaxira olinadi.</p></div>
+      <div><h3>Ko'chirish</h3><p>Yangi kompyuterga butun papkani (<code>data</code> va <code>.env</code> bilan) ko'chiring va <code>ORNATISH.bat</code> ni bosing.</p></div>
+    </div>
+  </section>
+
+  <footer>Face ID nazorati · tizim terminallardan faqat o'qiydi: eshik ochmaydi, foydalanuvchi qo'shmaydi, yuz rasmlarini olmaydi.</footer>
+</div>

@@ -161,6 +161,12 @@ test("Veb panel: parolsiz kiritmaydi, sahifalar va CSV ishlaydi", async () => {
     assert.equal((await fetch(base + "/")).status, 401);
     assert.equal((await fetch(base + "/", { headers: { Authorization: "Basic " + Buffer.from("admin:x").toString("base64") } })).status, 401);
     assert.equal(await (await fetch(base + "/health")).text(), "ok");
+    // Soat yonidagi belgi uchun holat: parolsiz, lekin faqat shu kompyuterdan (test 127.0.0.1 dan).
+    const st = await (await fetch(base + "/health/holat")).json() as any;
+    assert.equal(st.ok, true);
+    assert.ok(st.jami >= 1);
+    assert.equal(st.onlayn, st.jami);
+    assert.deepEqual(st.oflayn, []);
     const home = await (await fetch(base + "/", { headers: auth })).text();
     assert.match(home, /KPP kirish/);
     assert.match(home, /ishlayapti/);

@@ -1,5 +1,6 @@
 // Xotiradagi saqlash: demo rejimi va testlar uchun. Dastur to'xtasa ma'lumot yo'qoladi.
 
+import type { AuditEntry, AuditFilter } from "../admin/types.ts";
 import type { DeviceConfig, DeviceRow, DeviceState, EventRow, PersonInfo, PersonRow, StatusChange } from "../types.ts";
 import type { EventFilter, NewEvent, Repo, StatusUpdate } from "./types.ts";
 
@@ -9,12 +10,17 @@ export class MemoryRepo implements Repo {
   ev: EventRow[] = [];
   people = new Map<string, PersonRow>();
   private offTerminal = new Set<string>();
+  docs = new Map<string, string>();
+  auditLog: AuditEntry[] = [];
   private seq = 0;
 
   async init() {}
   async close() {}
 
   async syncDevices(cfgs: DeviceConfig[]) {
+    // Ro'yxatdan olib tashlangan qurilma o'chirilmaydi, faqat nazoratdan chiqariladi (SQLite va PostgreSQL kabi).
+    const codes = new Set(cfgs.map((c) => c.code));
+    for (const d of this.devices) if (!codes.has(d.code)) d.enabled = false;
     for (const c of cfgs) {
       let d = this.devices.find((x) => x.code === c.code);
       if (!d) {
@@ -105,5 +111,22 @@ export class MemoryRepo implements Repo {
   async listPersons() {
     return [...this.people.values()].map((p) => ({ ...p, active: p.active && !this.offTerminal.has(p.employeeNo) }))
      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getDoc<T>(key: string): Promise<T | null> {
+    const v = this.docs.get(key);
+    return v == null ? null : JSON.parse(v) as T;
+  }
+
+  async putDoc(key: string, value: unknown) { this.docs.set(key, JSON.stringify(value)); }
+
+  async appendAudit(a: AuditEntry) { this.auditLog.push({ ...a }); }
+
+  async audit(f: AuditFilter) {
+    const q = f.q?.toLowerCase();
+    return this.auditLog
+      .filter((a) => (!f.from || a.at >= f.from) && (!f.to || a.at < f.to) && (!f.actor || a.actor === f.actor)
+        && (!q || `${a.action} ${a.object} ${a.detail ?? ""}`.toLowerCase().includes(q)))
+      .sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, f.limit ?? 500);
   }
 }

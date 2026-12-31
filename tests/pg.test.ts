@@ -12,7 +12,7 @@ test("PgRepo: sxema, qurilmalar, holat, hodisalar, xodimlar", { skip: !url && "P
     await repo.init();
     await repo.init(); // takroriy ishga tushirish xavfsiz
     const pool = (repo as any).pool;
-    await pool.query("TRUNCATE faceid_event, faceid_status_log, faceid_person, faceid_device RESTART IDENTITY CASCADE");
+    await pool.query("TRUNCATE faceid_event, faceid_status_log, faceid_person, faceid_device, faceid_doc, faceid_audit RESTART IDENTITY CASCADE");
     await checkRepo(repo);
   } finally { await repo.close(); }
 });

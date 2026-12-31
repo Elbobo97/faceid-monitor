@@ -2,6 +2,7 @@
 
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import type { AuditEntry, AuditFilter } from "../admin/types.ts";
 import type { DeviceConfig, DeviceRow, DeviceState, EventRow, PersonInfo, PersonRow, StatusChange } from "../types.ts";
 import type { EventFilter, NewEvent, Repo, StatusUpdate } from "./types.ts";
 
@@ -142,5 +143,30 @@ export class PgRepo implements Repo {
   async listPersons(): Promise<PersonRow[]> {
     const { rows } = await this.pool.query(`SELECT employee_no, name, department, active AND on_terminal AS active FROM faceid_person ORDER BY name`);
     return rows.map((r) => ({ employeeNo: r.employee_no, name: r.name, department: r.department, active: r.active }));
+  }
+
+  async getDoc<T>(key: string): Promise<T | null> {
+    const { rows } = await this.pool.query("SELECT value FROM faceid_doc WHERE key = $1", [key]);
+    return rows[0] ? rows[0].value as T : null;
+  }
+
+  async putDoc(key: string, value: unknown) {
+    await this.pool.query(`INSERT INTO faceid_doc (key, value, updated_at) VALUES ($1, $2::jsonb, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [key, JSON.stringify(value)]);
+  }
+
+  async appendAudit(a: AuditEntry) {
+    await this.pool.query("INSERT INTO faceid_audit (at, actor, action, object, detail, ip) VALUES ($1,$2,$3,$4,$5,$6)",
+      [a.at, a.actor, a.action, a.object, a.detail ?? null, a.ip ?? null]);
+  }
+
+  async audit(f: AuditFilter): Promise<AuditEntry[]> {
+    const { rows } = await this.pool.query(
+      `SELECT at, actor, action, object, detail, ip FROM faceid_audit
+       WHERE ($1::timestamptz IS NULL OR at >= $1) AND ($2::timestamptz IS NULL OR at < $2) AND ($3::text IS NULL OR actor = $3)
+         AND ($4::text IS NULL OR (action || ' ' || object || ' ' || COALESCE(detail, '')) ILIKE '%' || $4 || '%')
+       ORDER BY at DESC, id DESC LIMIT $5`,
+      [f.from ?? null, f.to ?? null, f.actor ?? null, f.q ?? null, f.limit ?? 500]);
+    return rows.map((r) => ({ at: r.at, actor: r.actor, action: r.action, object: r.object, detail: r.detail, ip: r.ip }));
   }
 }

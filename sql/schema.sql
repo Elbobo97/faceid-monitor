@@ -66,3 +66,22 @@ CREATE TABLE IF NOT EXISTS faceid_event (
 );
 CREATE INDEX IF NOT EXISTS faceid_event_time ON faceid_event (time);
 CREATE INDEX IF NOT EXISTS faceid_event_emp_time ON faceid_event (employee_no, time);
+
+-- Boshqaruv ma'lumotlari: bo'limlar, smenalar, ta'tillar, bayramlar, xodim kartalari, foydalanuvchilar.
+CREATE TABLE IF NOT EXISTS faceid_doc (
+  key         TEXT PRIMARY KEY,
+  value       JSONB NOT NULL,
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Kim, qachon, nima qildi. Yozuvlar o'zgartirilmaydi va o'chirilmaydi.
+CREATE TABLE IF NOT EXISTS faceid_audit (
+  id      BIGSERIAL PRIMARY KEY,
+  at      TIMESTAMPTZ NOT NULL,
+  actor   TEXT NOT NULL,
+  action  TEXT NOT NULL,
+  object  TEXT NOT NULL,
+  detail  TEXT,
+  ip      TEXT
+);
+CREATE INDEX IF NOT EXISTS faceid_audit_at ON faceid_audit (at DESC);

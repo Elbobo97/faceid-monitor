@@ -33,15 +33,15 @@ test("Sozlash yordamchisi: xato javobni qayta so'raydi, eski sozlamani nusxalayd
     const none = run(dir, "main.ts", ["check"]);
     assert.equal(none.status, 1); assert.match(none.stderr, /npm run setup/);
 
-    const answers = ["Yangi Tashkilot #1", "qisqa", "Parol $1 #x", "25", "08:30", "1-5", "",
+    const answers = ["Yangi Tashkilot #1", "qisqa", "Parol $1 #x", "25", "08:30", "17:30", "1-5", "",
       "Kirish", "http://1.2.3.4", "127.0.0.1", "1", "", "Sir'\"!", "1", "", "yo'q"];
     const r = run(dir, "setup.ts", [], answers.join("\n") + "\n");
     assert.equal(r.status, 0, r.stderr);
     const dev = JSON.parse(readFileSync(join(dir, "devices.json"), "utf8"));
     assert.deepEqual(dev, [{ code: "FT-1", name: "Kirish", adapter: "hikvision", host: "127.0.0.1", port: 1, username: "monitor", password: "Sir'\"!", direction: "IN", attendance: true }]);
-    const read = spawnSync(process.execPath, ["-e", "process.loadEnvFile('.env');console.log(JSON.stringify([process.env.ORG_NAME,process.env.WEB_PASSWORD,process.env.WORK_START,process.env.WORK_DAYS]))"],
+    const read = spawnSync(process.execPath, ["-e", "process.loadEnvFile('.env');console.log(JSON.stringify([process.env.ORG_NAME,process.env.WEB_PASSWORD,process.env.WORK_START,process.env.WORK_END,process.env.WORK_DAYS]))"],
       { cwd: dir, encoding: "utf8", env: {} });
-    assert.deepEqual(JSON.parse(read.stdout), ["Yangi Tashkilot #1", "Parol $1 #x", "08:30", "1-5"]);
+    assert.deepEqual(JSON.parse(read.stdout), ["Yangi Tashkilot #1", "Parol $1 #x", "08:30", "17:30", "1-5"]);
     assert.match(run(dir, "main.ts", ["check"]).stdout, /FT-1 127\.0\.0\.1: JAVOB YO'Q/);
 
     const before = readFileSync(join(dir, ".env"), "utf8");

@@ -4,3 +4,6 @@ devices.json
 data
 logs
 *.bak
+secret.key
+data-demo.*
+dist

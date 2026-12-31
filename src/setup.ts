@@ -43,6 +43,7 @@ const webPassword = await ask("Panel paroli (kamida 8 belgi, Enter: tasodifiy)",
   noQuote(v); if (v.length < 8) throw new Error("Kamida 8 belgi bo'lsin");
 });
 const start = await ask("Ish boshlanishi", "09:00", (v) => { parseHHMM(v); });
+const end = await ask("Ish tugashi", "18:00", (v) => { parseHHMM(v); });
 const days = await ask("Ish kunlari (1 dushanba, 7 yakshanba)", "1-6", (v) => { parseWorkDays(v); });
 const token = await ask("Telegram bot tokeni (kerak bo'lmasa Enter)", "", noQuote);
 const chat = token ? await ask("Telegram chat ID", "", (v) => { required(v); noQuote(v); }) : "";
@@ -65,8 +66,9 @@ do {
 
 save(".env", [
   line("ORG_NAME", org), line("WEB_USER", "admin"), line("WEB_PASSWORD", webPassword),
-  line("WORK_START", start), line("WORK_DAYS", days), line("TELEGRAM_BOT_TOKEN", token), line("TELEGRAM_CHAT_ID", chat),
+  line("WORK_START", start), line("WORK_END", end), line("WORK_DAYS", days), line("TELEGRAM_BOT_TOKEN", token), line("TELEGRAM_CHAT_ID", chat),
   "# Qolgan sozlamalar va izohlar: .env.example",
+  "# Terminal parollari va Telegram tokenini bazada shifrlash kaliti. Yo'qotmang:", line("SECRET_KEY", randomBytes(32).toString("base64url")),
   "# Faqat Docker uchun (baza paroli):", line("DB_PASSWORD", randomBytes(18).toString("base64url")), "",
 ].join("\n"));
 save("devices.json", JSON.stringify(devices, null, 2) + "\n");
